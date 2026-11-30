@@ -36,6 +36,7 @@
     const DEFAULT_REPEAT_CUMULATIVE = 3;
   </script>
 
+  <script src="../shared-offline-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
@@ -1118,7 +1119,7 @@
 #leaderboard-modal-overlay .of-rank-count{max-width:65%;overflow:hidden;text-overflow:ellipsis}
 @media(orientation:portrait){#leaderboard-modal-overlay .of-rank-name,#leaderboard-modal-overlay .of-rank-count{font-size:clamp(18px,5vw,30px)!important}}
 .share-ready-v21{position:fixed;inset:0;z-index:2147483647;background:#102319eF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;color:white;box-sizing:border-box}.share-ready-v21 img{max-width:95%;max-height:70dvh;object-fit:contain;min-height:0}.share-ready-v21 div{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.share-ready-v21 button,.share-ready-v21 a{font:bold clamp(15px,4dvh,24px) system-ui,sans-serif;background:#f5e8c9;color:#17432e;border:0;border-radius:8px;padding:9px 16px;text-decoration:none}.share-ready-v21 p{margin:0;text-align:center;font-size:clamp(13px,3.5dvh,20px)}
-</style></head>
+</style><style>@media(max-width:760px){#companionActionsRow{gap:4px;flex-wrap:wrap}#companionActionsRow button{min-width:0;padding:6px 9px}}</style></head>
 <body>
 
   <div id="standalone-video-overlay">
@@ -1145,6 +1146,7 @@
       </div>
 
       <div class="companion-actions-row" id="companionActionsRow">
+        <button id="combin-offline-download" class="btn-card-setting" type="button" onclick="combinDownloadAll()">離線下載</button>
         <button id="btn-card-setting-dynamic" class="btn-card-setting" onclick="openScheduleModalWithFullscreen()" style="display: inline-block;">⚙️ 排程設定</button>
         <button class="btn-card-orange" onclick="returnToCombinHome()">返回首頁</button>
         <button id="btn-card-offering-dynamic" class="btn-card-orange" onclick="handleOfferingClick()" style="display: inline-block; background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%); color: #FEF3C7; border: 1.5px solid #FDE68A;">背書供養</button>
@@ -2568,7 +2570,7 @@
         }
         scripturePdfMeta = freshSent;
         scriptureData = freshSent.sentences.map(s => ({...s, pdf_page:0, role:s.type === 'title' ? 'title' : (s.role || 'body')}));
-        classicStorage.setItem('OFFLINE_SENTENCES_CACHE_V971', JSON.stringify(freshSent));
+        if(!await window.CombinOffline?.hasPublic(CLASSIC_ASSETS.sentences))classicStorage.setItem('OFFLINE_SENTENCES_CACHE_V971', JSON.stringify(freshSent));
         console.info('[統一座標 v2] 教材已載入', {
           source: unifiedJsonSource, classic: CURRENT_CLASSIC_ID,
           version: freshSent.schema_version, count: scriptureData.length, path: jsonUrl.pathname
@@ -2618,58 +2620,38 @@
       });
     }
 
+
+    // 共用 PDF 只使用原 COMBIN_HappyReciteDB_<classic> 資料庫，依經文 JSON 的 SHA256 驗證。
+    async function sharedPdfForCurrentClassic() {
+      if (!scripturePdfMeta || !/^[a-f0-9]{64}$/i.test(scripturePdfMeta.pdf_sha256||'')) throw Error('新版 JSON 未載入');
+      const key='pdf_file_v2_'+scripturePdfMeta.pdf_sha256.slice(0,16);
+      const task=async()=>{
+        const saved=await getLocalFile(key);
+        if(saved&&saved.data){try{await verifyPdfSha256(saved.data);return {data:saved.data,source:'shared',bytes:0};}catch(e){console.warn('[共用 PDF] 舊檔驗證失敗',e);}}
+        const old=await window.CombinOffline?.legacyPdf(CLASSIC_ASSETS.pdf);
+        if(old){try{await verifyPdfSha256(old);if(await saveLocalFile(key,old,'shared_pdf_verified')){await window.CombinOffline.removeLegacyPdf(CLASSIC_ASSETS.pdf);return {data:old,source:'reused',bytes:0};}}catch(e){console.warn('[共用 PDF] 舊快取版本不符',e);}}
+        const res=await fetch(CLASSIC_ASSETS.pdf+'?pdf_sync='+Date.now(),{cache:'no-store'});
+        if(!res.ok)throw Error('PDF HTTP '+res.status);
+        const data=await res.arrayBuffer();await verifyPdfSha256(data);
+        const stored=await saveLocalFile(key,data,'shared_pdf_verified',scripturePdfMeta.pdf_sha256);
+        return {data,source:stored?'downloaded':'uncached',bytes:data.byteLength};
+      };
+      return navigator.locks?.request?navigator.locks.request('combin-public-pdf:'+CURRENT_CLASSIC_ID+':'+key,task):task();
+    }
+
     async function loadAllAssetsSmartSync() {
       const timestamp = Date.now();
       await prefetchSentenceCountOnStartup();
 
       if (!scripturePdfMeta) throw new Error('新版 JSON 未載入：' + (unifiedJsonLastError || CLASSIC_ASSETS.sentences));
-      const pdfCacheKey = 'pdf_file_v2_' + scripturePdfMeta.pdf_sha256.slice(0,16);
-      // FIX 2026-11: 跟讀 MP4 直接使用 GitHub 教材，PDF 原先卻永遠優先取 IndexedDB。
-      // 只要 GitHub 上更換同名 PDF，跟讀與自讀就可能變成兩份不同版本的教材。
-      // 有網路時優先檢查最新 PDF，無網路時才退回原先的離線教材。
-      // v2 PDF 使用專屬 SHA256 快取鍵，避免舊教材誤被載入。
-      const savedPdf = await getLocalFile(pdfCacheKey);
-      let latestPdf = null;
-      let latestValidator = '';
-      let shouldRefreshPdf = !savedPdf || !savedPdf.data;
       try {
-        // 只用 HEAD 查詢版本，檔案未變時不重複下載完整 PDF。
-        const head = await fetch(CLASSIC_ASSETS.pdf + '?pdf_version=' + timestamp,
-                                 { method: 'HEAD', cache: 'no-store' });
-        if (!head.ok) throw new Error('HEAD HTTP ' + head.status);
-        const etag = head.headers.get('ETag') || '';
-        const modified = head.headers.get('Last-Modified') || '';
-        const length = head.headers.get('Content-Length') || '';
-        latestValidator = [etag, modified, length].join('|');
-        const haveValidator = !!(etag || modified || length);
-        if (haveValidator) {
-          shouldRefreshPdf = shouldRefreshPdf || savedPdf.validator !== latestValidator;
-        } else {
-          // 無 ETag/修改日期時，不冒險沿用可能不相同的線上 PDF。
-          shouldRefreshPdf = true;
-        }
-        if (shouldRefreshPdf) {
-          const res = await fetch(CLASSIC_ASSETS.pdf + '?pdf_sync=' + timestamp,
-                                  { cache: 'no-store' });
-          if (!res.ok) throw new Error('PDF HTTP ' + res.status);
-          const buf = await res.arrayBuffer();
-          if (buf.byteLength < 16) throw new Error('PDF 回應內容過短');
-          await verifyPdfSha256(buf);
-          latestPdf = buf;
-        }
-      } catch (e) {
-        console.warn('無法檢查最新 PDF，改用已下載的離線教材', e);
-      }
-      if (latestPdf) {
-        cachedPdfBuffer = latestPdf;
-        parsedTextLines = [];
-        // 一次更新同一個 IndexedDB 檔案與版本標籤，不產生多份備份。
-        await saveLocalFile(pdfCacheKey, latestPdf, 'pdf_online_synced', latestValidator);
-      } else if (savedPdf && savedPdf.data) {
-        cachedPdfBuffer = savedPdf.data;
-      } else {
-        cachedPdfBuffer = null;
-        showToast('⚠️ PDF 尚未下載，請連線重新開啟教材', 4500);
+        const result=await sharedPdfForCurrentClassic();
+        cachedPdfBuffer=result.data;
+        if(result.source==='downloaded'||result.source==='reused')parsedTextLines=[];
+      } catch(e) {
+        cachedPdfBuffer=null;
+        console.warn('[共用 PDF]',e);
+        showToast('⚠️ PDF 尚未下載或版本不符，請連線重新開啟教材',4500);
       }
       if (cachedPdfBuffer && parsedTextLines.length === 0) {
         await renderPdfOnValidDimensions();
@@ -3217,15 +3199,7 @@
           try {
             if(currentCoreMode!==mode)return;
             if (!cachedPdfBuffer) {
-              const localPdf = await getLocalFile('pdf_file_v2_' + scripturePdfMeta.pdf_sha256.slice(0,16));
-              if (localPdf && localPdf.data) {
-                cachedPdfBuffer = localPdf.data;
-              } else {
-                const response = await fetch(CLASSIC_ASSETS.pdf + '?pdf_sync=' + Date.now(), { cache: 'no-store' });
-                if (!response.ok) throw new Error('找不到 scripture.pdf');
-                cachedPdfBuffer = await response.arrayBuffer();
-                await saveLocalFile('pdf_file_v2_' + scripturePdfMeta.pdf_sha256.slice(0,16), cachedPdfBuffer, 'mode-load');
-              }
+              cachedPdfBuffer=(await sharedPdfForCurrentClassic()).data;
             }
 
             if(currentCoreMode!==mode)return;
@@ -4950,7 +4924,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       const loader=new Worker('../speech_models/model-loader-worker.js');
       const finish=(err,value)=>{loader.terminate();if(err)reject(err);else resolve(value);};
       loader.onerror=e=>finish(Error(e.message||'模型下載 Worker 錯誤'));
-      loader.onmessage=({data:m})=>{if(m.type==='status'){if(currentCoreMode==='mode3')z107Status(m.text);}else if(m.type==='storage'){console.info('[COMBIN model]',m);}else if(m.type==='files'){finish(null,{names:m.names,blobs:m.blobs});}else if(m.type==='error'){finish(Error(m.text));}};
+      loader.onmessage=({data:m})=>{if(m.type==='status'){if(currentCoreMode==='mode3')z107Status(m.text);}else if(m.type==='storage'){window.combinModelDownloadedBytes=Number(m.downloaded);console.info('[COMBIN model]',m);}else if(m.type==='files'){finish(null,{names:m.names,blobs:m.blobs});}else if(m.type==='error'){finish(Error(m.text));}};
       loader.postMessage({type:'prepare'});
     });}
     function joy109Prepare(){if(joy109Load)return joy109Load;joy109Load=(async()=>{try{const {names,blobs}=await joy109Files();const u=URL.createObjectURL(new Blob([joy109WorkerSource],{type:'text/javascript'}));joy109Worker=new Worker(u);URL.revokeObjectURL(u);await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('模型載入逾時')),120000);joy109Worker.onerror=e=>{clearTimeout(timer);reject(Error(e.message));};joy109Worker.onmessage=({data:m})=>{if(m.type==='ready'){clearTimeout(timer);z113DictOK=!!m.dictOK;if(!z113DictOK)console.warn("[COMBIN] 拼音字典未載入，句尾加權功能受限");z113ShowSetting();resolve();}else if(m.type==='error'){clearTimeout(timer);reject(Error(m.text));}};joy109Worker.postMessage({type:'init',names,blobs,dictURL:new URL('../check/pinyin.json',location.href).href});});joy109Ready=true;joy109Worker.onmessage=joy109Message;joy109Worker.onerror=e=>joy109Failure(e.message);return true;}catch(e){joy109Worker?.terminate();joy109Worker=null;joy109Ready=false;joy109Load=null;console.warn('[Joy109]',e);if(currentCoreMode==='mode3')z107Status('模型載入失敗，可按自讀重試','warn');return false;}})();return joy109Load;}
@@ -5634,7 +5608,37 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       });
     }
 
+
+let combinOfflineBusy=false;
+async function combinDownloadAll(){
+ if(combinOfflineBusy)return;
+ const api=window.CombinOffline,btn=document.getElementById('combin-offline-download');
+ if(!api?.can||!btn){showToast('此瀏覽器不支援離線下載',4000);return;}
+ combinOfflineBusy=true;btn.disabled=true;const stat=api.report();
+ try{
+   if(!await api.ready)throw Error('離線服務未啟動');
+   await api.prime();
+   const url=p=>new URL(p,location.href).href;
+   // 必要的程式與共用資源；PDF 不寫入 Cache Storage，避免與 IndexedDB 重複。
+   const essential=[...api.own(),...api.icons,...api.lib,...api.modelShell,'learn/images_config.json','learn/images_text.json','learn/teacher_text.json','check/pinyin.json',url(CLASSIC_ASSETS.sentences),url(CLASSIC_ASSETS.video),url(CLASSIC_ASSETS.buddha),url(CLASSIC_ASSETS.dedication)];
+   await api.batch(essential,stat,(s,i,n)=>{btn.textContent=s.downloaded?'下載 '+s.downloaded+' 項':'檢查資源 '+i+'/'+n;});
+   await prefetchSentenceCountOnStartup();
+   const pdf=await sharedPdfForCurrentClassic();if(pdf.source==='uncached')stat.failed.push('PDF 未能保存');else api.add(stat,pdf);
+   await loadBackgroundConfig();const pictures=[];
+   for(let i=1;i<=21;i++)pictures.push('cards/card_'+String(i).padStart(3,'0')+'.webp');
+   for(let i=backgroundConfig.firstNum;i<=backgroundConfig.lastNum;i++)pictures.push('images/bg_'+String(i).padStart(2,'0')+'.webp');
+   await api.batch(pictures,stat,(s,i,n)=>{btn.textContent=s.downloaded?'檢查圖片 '+i+'/'+n:'共用圖片 '+i+'/'+n;});
+   btn.textContent='檢查語音模型';const alreadyReady=joy109Ready;const modelOK=await joy109Prepare();if(!modelOK)stat.failed.push('語音模型');
+   const modelBytes=alreadyReady?0:Number(window.combinModelDownloadedBytes);
+   const modelText=Number.isFinite(modelBytes)?(modelBytes===0?'模型 0 MB（本機已有）':'模型新下載 '+(modelBytes/1048576).toFixed(1)+' MiB'):(modelOK?'模型已就緒':'模型未完成');
+   const message='共用 '+(stat.shared+stat.reused)+' 項，新取得 '+stat.downloaded+' 項（'+(stat.bytes/1048576).toFixed(1)+' MiB'+(stat.unknown?'，另有 '+stat.unknown+' 項大小未知':'')+'）<br>'+modelText+(stat.failed.length?'<br>未完成 '+stat.failed.length+' 項，請連線後重試':'<br>離線資源已備妥，請關網測試');
+   console.info('[COMBIN 共用離線報告]',{...stat,modelBytes});showToast(message,8500);
+ }catch(e){console.warn('[COMBIN 共用離線]',e);showToast('離線檢查未完成，請連線後重試',5000);}
+ finally{combinOfflineBusy=false;btn.disabled=false;btn.textContent='離線下載';}
+}
+
     window.addEventListener('DOMContentLoaded', async () => {
+      await window.CombinOffline?.ready;
       if (/\bLine\//i.test(navigator.userAgent)) return;
 
       await prefetchSentenceCountOnStartup();

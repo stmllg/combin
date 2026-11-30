@@ -1,3 +1,3 @@
-self.addEventListener('install',()=>self.skipWaiting());
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch',()=>{});
+/* Root, learn and check share the same resource store. */
+self.COMBIN_ROOT=new URL('./',self.location.href);
+importScripts('./shared-offline-worker.js');
