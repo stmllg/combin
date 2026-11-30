@@ -1,0 +1,6 @@
+COMBIN V01.21 手機實測修正版
+依路徑覆蓋根目錄 index.html、learn/index.html、check/index.html、check/offering.css。
+兩支影片留在根目錄，名稱 Z_reciting_buddha_name.mp4、Z_merit_dedication.mp4。
+保留原有模型、教材、其他 JS 及 Google Apps Script。
+分享保留雙圖及 400KB 上限，直接 Canvas 繪製，失敗才使用 html2canvas；完成後可分享或儲存。
+手機實測仍需確認。

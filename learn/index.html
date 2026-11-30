@@ -1109,7 +1109,16 @@
 #today-rank-list,#total-rank-list{display:grid!important;grid-template-rows:repeat(5,minmax(0,1fr))!important;min-height:0;gap:0}.of-rank-item{display:flex;flex-direction:row;justify-content:space-between;gap:3px;border-color:#e1d8c3;padding:2px 0}.of-scoped-rank .of-rank-name,.of-scoped-rank.of-group-ranks .of-rank-name{font-size:clamp(12px,3.8dvh,24px);color:#244b39;flex:1;min-width:0;text-align:left;width:auto}.of-scoped-rank .of-rank-count,.of-scoped-rank.of-group-ranks .of-rank-count{font-size:clamp(12px,3.8dvh,24px);color:#805d28;letter-spacing:0;flex-shrink:0}.of-result-footer{display:flex;justify-content:center;flex-wrap:wrap;background:transparent;gap:3px;white-space:normal}.of-result-status{font-size:clamp(10px,2.6dvh,15px);white-space:normal;overflow:visible}.of-result-simple{min-height:180px}#of-simple-message{white-space:pre-line;color:#244b39}#of-simple-sub{color:#244b39}#of-simple-value{color:#805d28;font-size:clamp(24px,8dvh,50px)}
 @media(orientation:portrait){.of-result-grid{grid-template-columns:1fr;min-height:auto;flex:none}.of-stat-panel{min-height:200px}.of-result-header{white-space:normal;flex-wrap:wrap}.of-result-header .of-id,.of-result-header .of-unit{white-space:normal}}
 </style>
-</head>
+<style id="mobile-v21">
+.of-profile-actions{justify-content:center!important}.of-profile-actions #of-profile-back{min-width:clamp(100px,24vw,250px)}
+#leaderboard-modal-overlay{box-sizing:border-box;padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+#leaderboard-modal-overlay .ach-stack{box-sizing:border-box;padding-inline:clamp(8px,2vw,22px)}
+#leaderboard-modal-overlay .of-rank-item{gap:6px;padding-inline:3px}
+#leaderboard-modal-overlay .of-rank-name,#leaderboard-modal-overlay .of-rank-count{font-size:clamp(15px,min(5.2dvh,2.65vw),33px)!important}
+#leaderboard-modal-overlay .of-rank-count{max-width:65%;overflow:hidden;text-overflow:ellipsis}
+@media(orientation:portrait){#leaderboard-modal-overlay .of-rank-name,#leaderboard-modal-overlay .of-rank-count{font-size:clamp(18px,5vw,30px)!important}}
+.share-ready-v21{position:fixed;inset:0;z-index:2147483647;background:#102319eF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;color:white;box-sizing:border-box}.share-ready-v21 img{max-width:95%;max-height:70dvh;object-fit:contain;min-height:0}.share-ready-v21 div{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.share-ready-v21 button,.share-ready-v21 a{font:bold clamp(15px,4dvh,24px) system-ui,sans-serif;background:#f5e8c9;color:#17432e;border:0;border-radius:8px;padding:9px 16px;text-decoration:none}.share-ready-v21 p{margin:0;text-align:center;font-size:clamp(13px,3.5dvh,20px)}
+</style></head>
 <body>
 
   <div id="standalone-video-overlay">
@@ -1155,7 +1164,7 @@
 
       <div class="companion-actions-row" id="companionActionsRow">
         <button id="btn-card-setting-dynamic" class="btn-card-setting" onclick="openScheduleModalWithFullscreen()" style="display: inline-block;">⚙️ 排程設定</button>
-        <button class="btn-card-orange" onclick="playTeacherGuideAndRecite()">老師帶前行</button>
+        <button class="btn-card-orange" onclick="returnToCombinHome()">返回首頁</button>
         <button id="btn-card-offering-dynamic" class="btn-card-orange" onclick="handleOfferingClick()" style="display: inline-block; background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%); color: #FEF3C7; border: 1.5px solid #FDE68A;">背書供養</button>
         <button class="btn-card-orange" onclick="closeCompanionCard()">開始背誦</button>
         <button id="btn-card-days" class="btn-card-setting" style="display: none; background: linear-gradient(135deg, #FEF08A 0%, #F59E0B 100%); color: #78350F; border: 1.5px solid #D97706; cursor: pointer;" onclick="handleDayBtnClickWithFullscreen()">皈依祈求</button>
@@ -1308,7 +1317,7 @@
         </div>
         <div id="of-recovery" class="of-recovery" hidden><span id="of-recovery-label"></span><strong id="of-recovery-code"></strong><div class="of-secret-actions"><button id="of-show-secret" class="of-light-btn" type="button">顯示密碼</button><button id="of-copy-recovery" class="of-light-btn" type="button">複製帳號及密碼</button></div></div>
         <div id="of-profile-hint" class="of-profile-hint" role="status"></div>
-        <div class="of-profile-actions"><button id="of-profile-back" class="of-light-btn">返回供養</button><button id="of-profile-save" class="of-main-btn">確認建立</button></div>
+        <div class="of-profile-actions"><button id="of-profile-back" class="of-light-btn">返回</button><button id="of-profile-save" class="of-main-btn">確認建立</button></div>
       </div>
     </div>
   </div>
@@ -3635,6 +3644,46 @@
       });
       if (img.decode) await img.decode().catch(() => {});
     }
+    function returnToCombinHome(){
+      saveCurrentAppState();
+      const u=new URL('../index.html',location.href);
+      const p=new URLSearchParams(location.search);
+      for(const k of ['classic','g','group','s','start'])if(p.has(k))u.searchParams.set(k,p.get(k));
+      location.href=u.href;
+    }
+    function shareTimeout(p,ms,label){let t;return Promise.race([Promise.resolve(p),new Promise((_,reject)=>{t=setTimeout(()=>reject(new Error(label)),ms);})]).finally(()=>clearTimeout(t));}
+    async function captureCompanionCard(stage){
+      const rect=stage.getBoundingClientRect();if(!rect.width||!rect.height)throw new Error('陪伴卡尚未顯示');
+      const match=stage.style.backgroundImage.match(/^url\(["']?(.*?)["']?\)$/);if(!match)throw new Error('陪伴卡背景未載入');
+      const img=new Image();img.src=match[1];await shareTimeout(new Promise((ok,fail)=>{if(img.complete&&img.naturalWidth)return ok();img.onload=ok;img.onerror=fail;}),12000,'背景圖片載入逾時');
+      if(document.fonts?.ready)await shareTimeout(document.fonts.ready,1500,'字型等待逾時').catch(()=>{});
+      const c=document.createElement('canvas');c.width=1200;c.height=Math.round(1200*rect.height/rect.width);const ctx=c.getContext('2d');if(!ctx)throw new Error('無法建立畫布');
+      ctx.drawImage(img,0,0,c.width,c.height);ctx.scale(c.width/rect.width,c.height/rect.height);
+      for(const id of ['longCardHeader','longCardContent','cardTitle','cardContent','cardIdInline']){
+        const el=document.getElementById(id);if(!el||!el.getClientRects().length)continue;
+        const st=getComputedStyle(el);if(st.visibility==='hidden'||st.display==='none')continue;
+        ctx.font=`${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;ctx.fillStyle=st.color;ctx.textAlign='left';ctx.textBaseline='middle';
+        ctx.shadowColor='rgba(255,255,255,.9)';ctx.shadowBlur=2;ctx.shadowOffsetY=1;
+        const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let text;
+        while((text=walker.nextNode())){let offset=0;const range=document.createRange();for(const ch of text.data){range.setStart(text,offset);offset+=ch.length;range.setEnd(text,offset);if(!ch.trim())continue;const b=range.getBoundingClientRect();if(b.width&&b.height)ctx.fillText(ch,b.left-rect.left,b.top-rect.top+b.height/2);}}
+      }
+      return c;
+    }
+    async function captureCardReliable(stage,options){
+      try{return await captureCompanionCard(stage);}catch(e){console.warn('直接繪製失敗，改用截圖',e);if(typeof html2canvas!=='function')throw e;return await shareTimeout(html2canvas(stage,options),15000,'截圖逾時');}
+    }
+    function showPreparedShare(blob){
+      const url=URL.createObjectURL(blob),name=`歡喜背書_上下並列_${Date.now()}.jpg`,file=new File([blob],name,{type:'image/jpeg'});
+      const overlay=document.createElement('div');overlay.className='share-ready-v21';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-label','陪伴卡分享');
+      const image=document.createElement('img');image.src=url;image.alt='已合併的兩張陪伴卡';
+      const hint=document.createElement('p');hint.textContent='圖片已完成，請選擇分享或儲存圖片。';
+      const controls=document.createElement('div'),share=document.createElement('button'),save=document.createElement('a'),close=document.createElement('button');
+      share.textContent='分享至 LINE';save.textContent='儲存圖片';save.href=url;save.download=name;close.textContent='返回';
+      let canShare=false;try{canShare=!!navigator.share&&!!navigator.canShare&&navigator.canShare({files:[file]});}catch(e){}
+      share.hidden=!canShare;share.onclick=async()=>{try{await navigator.share({files:[file]});}catch(e){if(e.name!=='AbortError')hint.textContent='分享未完成，請按儲存圖片，再由 LINE 選取。';}};
+      save.onclick=()=>{hint.textContent='若未自動下載，可長按上方圖片儲存。';};close.onclick=()=>{overlay.remove();URL.revokeObjectURL(url);};
+      controls.append(share,save,close);overlay.append(image,hint,controls);(document.fullscreenElement||document.webkitFullscreenElement||document.body).append(overlay);
+    }
     async function shareScreenshotToLine() {
       if (shareImageBusy) return;
       requestFullscreenMode();
@@ -3658,21 +3707,21 @@
       step('正在準備第一張法語…');
       const targetDay = window.CURRENT_TARGET_DAY || getRealTargetDay() || 22;
       try {
-        await initCompanionCard(targetDay);
+        await shareTimeout(initCompanionCard(targetDay),18000,"第一張法語準備逾時");
         await waitShareBackground(cardStage);
         const captureOptions = { scale: Math.min(2, 1200 / Math.max(1,cardStage.clientWidth)), useCORS: true, backgroundColor: null, logging: false, imageTimeout: 12000 };
         step('正在產生第一張圖片…');
-        const canvas1 = await html2canvas(cardStage, captureOptions);
+        const canvas1 = await captureCardReliable(cardStage, captureOptions);
         step('正在準備第二張法語…');
 
         if (!currentRefugeTextKey || !cardTexts[currentRefugeTextKey]) {
-          await loadRandomCardData();
+          await shareTimeout(loadRandomCardData(),18000,"第二張法語準備逾時");
         } else {
-          await renderSpecificRefugeCard(currentRefugeTextKey, currentRefugeBgNum);
+          await shareTimeout(renderSpecificRefugeCard(currentRefugeTextKey, currentRefugeBgNum),18000,"第二張法語準備逾時");
         }
         await waitShareBackground(cardStage);
         step('正在產生第二張圖片…');
-        const canvas2 = await html2canvas(cardStage, captureOptions);
+        const canvas2 = await captureCardReliable(cardStage, captureOptions);
         step('正在合併圖片…');
         await new Promise(resolve=>setTimeout(resolve,0));
         const combinedCanvas = document.createElement('canvas');
@@ -3733,43 +3782,10 @@
         await new Promise(resolve=>setTimeout(resolve,0));
         const blob = await compressShareCanvas(combinedCanvas);
         step('正在準備分享檔案…');
-        let clipboardSuccess = false;
-        const writeClipboard = async item => {
-          let timer;
-          try { await Promise.race([navigator.clipboard.write([item]),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('剪貼簿等待逾時')),1800);})]); }
-          finally { clearTimeout(timer); }
-        };
-        try {
-          if (navigator.clipboard && window.ClipboardItem) {
-            // 部分瀏覽器只接受 PNG 剪貼簿；不可讓未壓縮 PNG 破壞 400 KB 限制。
-            if (ClipboardItem.supports && ClipboardItem.supports('image/jpeg')) {
-              await writeClipboard(new ClipboardItem({ 'image/jpeg': blob }));
-              clipboardSuccess = true;
-            } else {
-              const pngBlob = await new Promise(resolve => {const timer=setTimeout(()=>resolve(null),1800);combinedCanvas.toBlob(b=>{clearTimeout(timer);resolve(b);},'image/png');});
-              if (pngBlob && pngBlob.size <= 400 * 1024) {
-                await writeClipboard(new ClipboardItem({ 'image/png': pngBlob }));
-                clipboardSuccess = true;
-              }
-            }
-          }
-        } catch(e) {}
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `歡喜背書_上下並列_${Date.now()}.jpg`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
-        if (clipboardSuccess) {
-          showToast('圖片已準備好，可直接貼上至 LINE 分享！', 5000);
-        } else {
-          showToast('請從下載檔案選取圖片分享至 LINE！', 5000);
-        }
+        showPreparedShare(blob);
       } catch(err) {
         console.error('LINE 截圖輸出失敗：', err);
-        showToast('⚠️ 截圖或壓縮失敗', 3000);
+        showToast('圖片準備未完成，請重新分享或使用手機截圖。', 5000);
       } finally {
         step('完成');
         console.info('LINE 分享階段耗時（毫秒）', timings);
@@ -4815,7 +4831,7 @@ function ofRevealRecovery(p,created) {
   ofSetText('of-recovery-code',created?p.secret:'•'.repeat(p.secret.length));
   ofEl('of-show-secret').textContent=created?'隱藏密碼':'顯示密碼';
   ofSetText('of-recovery-label',(created?'帳號已建立！請記下 ID 與密碼':'更換手機時使用 ID 與密碼登入')+'：'+p.id);
-  if(created){ofEl('of-profile-save').hidden=true;ofEl('of-register-fields').hidden=true;ofEl('of-mode-register').hidden=true;ofEl('of-mode-login').hidden=true;ofEl('of-profile-back').textContent='返回供養';}
+  if(created){ofEl('of-profile-save').hidden=true;ofEl('of-register-fields').hidden=true;ofEl('of-mode-register').hidden=true;ofEl('of-mode-login').hidden=true;ofEl('of-profile-back').textContent='返回';}
 }
 async function ofSaveProfile() {
   if(offeringBusy)return;
