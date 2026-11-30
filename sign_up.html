@@ -3,8 +3,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- 引入 CryptoJS 來提供安全且穩定的 MD5 計算功能 -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
     <title>時時歡喜・經典背書供養登記</title>
     <style>
         body {
@@ -179,10 +177,6 @@
         <input type="text" id="teamName" placeholder="例如：精進勇猛隊">
     </div>
 
-    <div class="checkbox-group">
-        <input type="checkbox" id="isSeniorCheckbox">
-        <label for="isSeniorCheckbox">🌱 長青班專屬模式（勾選後，產生的專屬網址將指向長青版 green_index.html）</label>
-    </div>
 
     <div class="form-group">
         <label for="classicSelect">📚 選擇欲背誦的經典：</label>
@@ -211,7 +205,6 @@
 
 <script>
     const GAS_URL = "https://script.google.com/macros/s/AKfycbzKop9lC3br5VKWaIkT27kfv_bCpKtpZCxTFAJNLl4yeegqFhVA-RwCwN2h0WrfJ6qo/exec";
-    const SECRET_KEY = "teacher2026"; // 固定密鑰
 
     function getRandomLetters() {
         const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -305,7 +298,6 @@
         const coInitiator = document.getElementById("coInitiator").value.trim();
         const teamName = document.getElementById("teamName").value.trim();
         const userEmail = document.getElementById("userEmail").value.trim();
-        const isSenior = document.getElementById("isSeniorCheckbox").checked;
         const selectElem = document.getElementById("classicSelect");
         const classicCode = selectElem.value;
         const classicText = selectElem.options[selectElem.selectedIndex].text;
@@ -322,20 +314,10 @@
             fullName += ` & ${coInitiator}`;
         }
 
-        const origin = window.location.origin;
-        const pathArr = window.location.pathname.split('/');
-        pathArr.pop(); 
-        const basePath = pathArr.join('/') + '/';
-        
-        // 若勾選長青班，輸出網址指向 green_index.html；否則指向標準版 app.html (或 index.html)
-        const targetFileName = isSenior ? "green_index.html" : "index.html";
+        // 正式 COMBIN 共同入口，保留原有經典、起跑日期及群組參數。
+        const params = new URLSearchParams({classic: classicCode, s: start, g: group});
+        const personalLink = "https://stmllg.github.io/combin/index.html?" + params.toString();
 
-        // === 自動計算精簡版帶有檢核碼 k (前 3 碼) 的網址 ===
-        const rawStringForMd5 = start + group + SECRET_KEY;
-        const checksumK = CryptoJS.MD5(rawStringForMd5).toString().substring(0, 3);
-
-        const personalLink = `${origin}${basePath}${targetFileName}?classic=${classicCode}&s=${start}&g=${group}&k=${checksumK}`;
-        
         let teamHeader = teamName ? `【${teamName}】發起人` : "發起人";
 
         finalShareText = `${teamHeader} ${fullName}
