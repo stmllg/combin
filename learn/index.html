@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>歡喜背書 COMBIN V01.23｜手機小紅點速度微調</title>
+  <title>歡喜背書 COMBIN V01.24</title><script>(function(){var u=navigator.userAgent,m=/Android|iPhone|iPad|iPod/i.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(/\bLine\//i.test(u)||(m&&matchMedia('(orientation: portrait)').matches)){location.replace('../index.html'+location.search);}})();</script>
 
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="歡喜背書">
-  <meta name="theme-color" content="#0B0F19">
+  <meta name="apple-mobile-web-app-title" content="背書供養">
+  <link rel="apple-touch-icon" href="../icon-180.png"><link rel="manifest" href="../manifest.webmanifest"><meta name="theme-color" content="#0B0F19">
 
   <script>
     // 測試版本：取消 MD5 / k 參數限制；保留原本經典、群組、日期的解析方式。
@@ -1125,24 +1125,6 @@
     <video id="standalone-video" playsinline webkit-playsinline x5-playsinline preload="auto"></video>
   </div>
 
-  <div id="line-browser-overlay">
-    <div class="line-guide-card">
-      <div class="line-guide-title">瀏覽器開啟說明</div>
-      <div class="line-guide-content">
-        <div class="line-guide-step"><strong>① LINE 內建瀏覽器</strong>偵測到使用 LINE 內建瀏覽器，請按左下角 <span class="line-icon-dots" aria-label="直立三點">⋮</span>，選擇「以預設瀏覽器開啟」。</div>
-        <div class="line-guide-step"><strong>② Apple 手機</strong>點選 <span class="line-icon-share" aria-label="分享圖示"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V2m-5 5 5-5 5 5"/><path d="M5 12v9h14v-9"/></svg></span> 分享圖示，向上滑找到「加入主畫面」，以後由主畫面開啟。</div>
-        <div class="line-guide-step"><strong>③ Android 手機</strong>不用特別設定，直接使用即可。</div>
-      </div>
-    </div>
-  </div>
-
-
-  <div id="portrait-blocker-overlay">
-    <div class="rotate-phone-icon"></div>
-    <div class="rotate-hint-title">請將手機橫放</div>
-    <div class="rotate-hint-subtitle">靜心進入經文天地 ｜ 以獲最佳誦讀視野</div>
-  </div>
-
   <div id="companion-overlay">
     <div id="side-right-group" class="side-control-group">
       <button class="side-btn-full btn-side-line" onclick="shareScreenshotToLine()">LINE 分享</button>
@@ -1375,8 +1357,6 @@
 
     const APPS_SCRIPT_URL = GAS_BACKEND_URL;
 
-    const portraitBlocker = document.getElementById('portrait-blocker-overlay');
-    portraitBlocker.onclick = () => { portraitBlocker.style.display = 'none'; companionOverlay.style.display = 'flex'; };
     const companionOverlay = document.getElementById('companion-overlay');
     const restoreModalOverlay = document.getElementById('restore-modal-overlay');
     const restoreDescText = document.getElementById('restore-desc-text');
@@ -1992,17 +1972,7 @@
       }
     }
 
-    function handleOrientationCheck() {
-      if (hasEnteredReciting) return;
-      const isPortrait = window.innerHeight > window.innerWidth;
-      if (isPortrait) {
-        portraitBlocker.style.display = 'flex';
-        companionOverlay.style.display = 'none';
-      } else {
-        portraitBlocker.style.display = 'none';
-        companionOverlay.style.display = 'flex';
-      }
-    }
+    function handleOrientationCheck() { if (!hasEnteredReciting) companionOverlay.style.display = 'flex'; }
 
     function orientationChangeWrapper() { setTimeout(handleOrientationCheck, 150); }
     window.addEventListener('resize', handleOrientationCheck);
@@ -5665,11 +5635,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
-      if (/Line/i.test(navigator.userAgent)) {
-        const overlay = document.getElementById('line-browser-overlay');
-        overlay.classList.add('active');
-        return; 
-      }
+      if (/\bLine\//i.test(navigator.userAgent)) return;
 
       await prefetchSentenceCountOnStartup();
       checkDailyResetOnStartup();
