@@ -1,0 +1,126 @@
+(()=>{
+'use strict';
+const APPS_SCRIPT_URL='https://script.google.com/macros/s/AKfycbzKop9lC3br5VKWaIkT27kfv_bCpKtpZCxTFAJNLl4yeegqFhVA-RwCwN2h0WrfJ6qo/exec';
+const OFFERING_STATE_KEY = 'combin_joyful_formal_offering_v41_clean';
+const OFFERING_JOURNAL_PREFIX = 'combin_joyful_formal_earned_v41_clean:';
+const OFFERING_SOURCE = 'assistant';
+const OFFERING_SCOPE = {source:'assistant',classic:'',group:''};
+function ofSessionKey(row){return JSON.stringify([row.source,row.classic||'']);}
+let offeringBusy = false;
+let offeringProfileMode = 'register';
+let offeringDraft = null;
+const ofEl = id => document.getElementById(id);
+const ofFmt = n => Number(n || 0).toLocaleString('zh-TW');
+function ofCompact(n) {
+  n = Number(n || 0);
+  if (n < 10000) return ofFmt(n);
+  const divisor = n >= 100000000 ? 100000000 : 10000;
+  return (Math.floor(n / divisor * 100) / 100).toLocaleString('zh-TW', {maximumFractionDigits:2}) + (divisor === 10000 ? '萬' : '億');
+}
+function ofDay() {
+  const p = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  return ['year','month','day'].map(k=>p.find(x=>x.type===k).value).join('-');
+}
+function ofRandom(bytes=16) { return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), x=>x.toString(16).padStart(2,'0')).join(''); }
+// 6 位數字帳號尾碼與 6 位無混淆字元密碼，使用安全亂數及拒絕取樣。
+function ofCredentialChars(alphabet,n){let value='';const limit=256-256%alphabet.length;while(value.length<n){for(const b of crypto.getRandomValues(new Uint8Array(16))){if(b<limit)value+=alphabet[b%alphabet.length];if(value.length===n)break;}}return value;}
+function ofNewCredentials(){return {id:'BS'+ofCredentialChars('0123456789',6),secret:ofCredentialChars('ABCDEFGHJKLMNPQRSTUVWXYZ23456789',6)};}
+function ofValidCredentials(id,secret){return (/^BS[0-9]{6}$/.test(id)&&/^[A-HJ-NP-Z2-9]{6}$/.test(secret))||(/^BS[0-9A-F]{12}$/.test(id)&&/^[0-9a-f]{32}$/.test(secret));}
+function ofRead() {
+  const raw = localStorage.getItem(OFFERING_STATE_KEY);
+  if (!raw) return {profile:null, draft:null, pending:[], frozen:[], session:{}, applied:[]};
+  const s=JSON.parse(raw);
+  if (!s || !Array.isArray(s.pending) || !Array.isArray(s.frozen) || !s.session) throw new Error('storage');
+  if(!Array.isArray(s.applied))s.applied=[];return s;
+}
+function ofWrite(s) { localStorage.setItem(OFFERING_STATE_KEY,JSON.stringify(s)); }
+function ofTotal(rows) { return rows.reduce((a,r)=>a+Number(r.coins||0),0); }
+function ofJournal(s=ofRead()) {
+  const applied=new Set(s.applied||[]),keys=[];
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(OFFERING_JOURNAL_PREFIX))keys.push(k);}
+  const rows=[];for(const k of keys){const id=k.slice(OFFERING_JOURNAL_PREFIX.length);if(applied.has(id))continue;const raw=localStorage.getItem(k);if(raw===null)continue;const row=JSON.parse(raw);if(!row||!Number.isSafeInteger(row.coins)||row.coins<=0)throw new Error('journal');rows.push({id,row});}return rows;
+}
+// 同一帳號、同一帳本；僅按來源選取待供養資料。歷史批次 ID 不可直接拆分。
+const SPLIT_KIND=OFFERING_SOURCE==='assistant'?'assistant':'learn';
+function splitKind(row){return row.source==='assistant'?'assistant':'learn';}
+function splitOwn(row){return splitKind(row)===SPLIT_KIND;}
+function splitMixed(b){return new Set(b.rows.map(splitKind)).size>1;}
+function splitBatchOwn(b){return b.rows.length>0&&b.rows.every(splitOwn);}
+function ofPendingAll(s=ofRead()){return ofTotal(s.pending)+s.frozen.reduce((a,b)=>a+ofTotal(b.rows),0)+ofTotal(ofJournal(s).map(x=>x.row));}
+function ofPending(s=ofRead()){return ofTotal(s.pending.filter(splitOwn))+s.frozen.reduce((a,b)=>a+ofTotal(b.rows.filter(splitOwn)),0)+ofTotal(ofJournal(s).map(x=>x.row).filter(splitOwn));}
+function splitFreeze(s){const rows=s.pending.filter(splitOwn);if(rows.length){s.frozen.push({id:ofRandom(16),rows});s.pending=s.pending.filter(r=>!splitOwn(r));ofWrite(s);}return s.frozen.filter(splitBatchOwn);}
+async function splitPrepare(send){
+  // 登入查詢不入帳。舊後端不支援時停止供養，保留所有本機幣。
+  return await ofStateLock(async()=>{let s=ofRead();if(!s.profile)return null;
+    const mixed=s.frozen.filter(splitMixed),p=s.profile;
+    const d=await send({action:'login',id:p.id,secret:p.secret,receiptIds:mixed.map(b=>b.id)});
+    if(!d.success||!d.profile||d.profile.splitOffering!==true||d.profile.offeringUIVersion!==20||!d.profile.sourceCounts||!Array.isArray(d.accepted))throw Error('請先更新共用供養雲端程式，或重新確認帳號；福慧幣仍保留。');
+    s=ofRead();if(s.profile?.id!==p.id)throw Error('帳號已變更');
+    const checked=new Set(mixed.map(b=>b.id)),accepted=new Set(d.accepted),next=[];
+    for(const batch of s.frozen){if(!checked.has(batch.id)){next.push(batch);continue;}
+      if(accepted.has(batch.id)){for(const row of batch.rows){const k=ofSessionKey(row);s.session[k]=Math.max(0,Number(s.session[k]||0)-row.coins);}continue;}
+      next.push(batch); // 未確認舊混合批次不換 ID，避免舊請求延遲後重複入帳。
+    }
+    s.frozen=next;s.profile={...d.profile,secret:p.secret};ofWrite(s);return s;
+  });
+}
+function ofStateLock(fn){return navigator.locks?.request?navigator.locks.request(OFFERING_STATE_KEY,{mode:'exclusive'},fn):Promise.resolve().then(fn);}
+function ofMergeJournal(s){
+  const rows=ofJournal(s);
+  for(const {id,row} of rows){ofUpdateEntry(s,row);const key=ofSessionKey(row);s.session[key]=(s.session[key]||0)+row.coins;s.applied.push(id);}
+  if(rows.length)ofWrite(s); // 先永久保存合併結果及已合併 ID，才移除逐次入帳紀錄。
+  if(s.applied.length){for(const id of s.applied)localStorage.removeItem(OFFERING_JOURNAL_PREFIX+id);s.applied=[];ofWrite(s);}
+  return s;
+}
+function ofThreshold(count) { return count < 3 ? 1 : count === 3 ? 100 : count === 4 ? 200 : 300; }
+function ofCount(s) { return Math.max(0,Number(s.profile?.sourceCounts?.[SPLIT_KIND]||0)); }
+function ofUpdateEntry(s,row) {
+  const same=s.pending.find(r=>['date','classic','group','start','source'].every(k=>r[k]===row[k]));
+  if(same) same.coins+=row.coins; else s.pending.push(row);
+}
+
+// Omitting scope selects the existing server's global personal/ranking view.
+// Ledger rows still identify the assistant source, with no classic/group/start.
+let unsaved=[],busy=false;
+const el=id=>document.getElementById('co-'+id), set=(id,v)=>{el(id).textContent=String(v)};
+function flush(){for(const item of unsaved.slice()){localStorage.setItem(OFFERING_JOURNAL_PREFIX+item.id,JSON.stringify(item.row));unsaved.shift();}}
+function credit(){const item={id:ofRandom(),row:{date:ofDay(),source:'assistant',classic:'',group:'',start:'',coins:1}};unsaved.push(item);try{flush();}catch(e){console.warn('福慧幣暫未保存',e);const node=document.getElementById('setupStatus');if(node)node.textContent='福慧幣儲存異常，請勿關閉頁面；圓滿供養時將重試。';}}
+function pendingAssistant(s){return Number(s.session[ofSessionKey(OFFERING_SCOPE)]||0)+ofJournal(s).filter(x=>x.row.source==='assistant').reduce((n,x)=>n+x.row.coins,0);}
+async function request(payload){const c=new AbortController(),t=setTimeout(()=>c.abort(),22000);try{const r=await fetch(APPS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(payload),credentials:'omit',redirect:'follow',signal:c.signal,cache:'no-store'});if(!r.ok)throw Error('network');const d=await r.json();if(d.api!=='formal-offering-v1')throw Error('protocol');return d;}finally{clearTimeout(t);}}
+function lock(fn){return ofStateLock(fn);}
+function setBusy(v){busy=v;for(const b of el('dialog').querySelectorAll('button'))b.disabled=v;}
+function panel(name){for(const id of ['entry','account','result'])el(id).hidden=id!==name;el('header').hidden=name==='result';el('footer').hidden=name!=='result';}
+function message(t){set('message',t);}
+function refresh(){const s=ofRead();set('identity',s.profile?s.profile.nickname+'　'+s.profile.className:'尚未建立或登入精進帳號');set('pending',ofFmt(ofPending(s))+' 枚');el('identity').disabled=!s.profile;el('identity').title=s.profile?'點選查看個人帳號資訊':'';el('account-open').hidden=!!s.profile;}
+function open(){if(busy)return;try{flush();refresh();panel('entry');message('');}catch(e){panel('entry');message('手機儲存異常，請勿清除網站資料或關閉頁面。');}if(!el('dialog').open)el('dialog').showModal();}
+let mode='login';
+function account(m){const s=ofRead();mode=m;panel('account');message('');el('login-fields').hidden=m!=='login';el('register-fields').hidden=m==='login';el('register').hidden=!!s.profile;el('edit').hidden=!s.profile;el('recovery').hidden=true;el('save').hidden=false;el('nickname').value=s.profile?.nickname||s.draft?.nickname||'';el('class').value=s.profile?.className||s.draft?.className||'';el('consent').checked=s.profile?.consent??s.draft?.consent??true;el('id').value=s.profile?.id||'';el('secret').value='';set('account-title',m==='login'?'登入原有精進帳號':m==='edit'?'個人帳號設定':'建立共用精進帳號');if(m==='edit'){el('recovery').hidden=false;set('recovery-id','ID：'+s.profile.id);set('recovery-secret','••••••');} }
+async function save(){if(busy)return;setBusy(true);message('正在確認帳號…');try{let cred,req;await lock(()=>{const s=ofRead();if(mode==='login'){const id=el('id').value.trim().toUpperCase(),raw=el('secret').value.trim().replace(/\s+/g,'');cred={id,secret:id.length===8?raw.toUpperCase():raw.toLowerCase()};if(!ofValidCredentials(cred.id,cred.secret))throw Error('請輸入正確 ID 及密碼');if(s.profile&&s.profile.id!==id)throw Error('此瀏覽器已有共用 ID，請使用原帳號');req={action:'login',...cred};}else{const nickname=el('nickname').value.trim(),className=el('class').value.trim(),consent=el('consent').checked;if(!nickname||!className||nickname.length>24||className.length>40)throw Error('請填寫精進暱稱及真實班級');if(mode==='edit'){if(!s.profile)throw Error('請先登入');cred={id:s.profile.id,secret:s.profile.secret};}else{if(s.profile)throw Error('已有共用帳號，請使用原帳號');cred=s.draft&&ofValidCredentials(s.draft.id,s.draft.secret)?{id:s.draft.id,secret:s.draft.secret}:ofNewCredentials();s.draft={...cred,nickname,className,consent};ofWrite(s);}req={action:mode==='edit'?'update':'register',...cred,nickname,className,consent};}});const d=await request(req);if(!d.success||!d.profile){if(d.code==='collision'&&mode==='register')await lock(()=>{const s=ofRead();if(s.draft?.id===cred.id){s.draft=null;ofWrite(s);}});throw Error(d.code==='auth'?'帳號或密碼不正確':d.code==='collision'?'ID 建立衝突，請再試一次':'帳號暫時無法確認，請稍後再試');}await lock(()=>{const s=ofRead();if(s.profile&&s.profile.id!==cred.id)throw Error('帳號已變更');s.profile={...d.profile,secret:cred.secret,count:Math.max(Number(s.profile?.count||0),Number(d.profile.count||0))};s.draft=null;ofWrite(s);});if(mode==='register'){el('recovery').hidden=false;set('recovery-id','ID：'+cred.id);set('recovery-secret',cred.secret);el('save').hidden=true;message('請妥善記下 ID 與密碼，兩套程式共用。');}else{refresh();panel('entry');message('帳號已確認');}}catch(e){message(e.message||'帳號連線或保存未完成');}finally{setBusy(false);}}
+function renderOfferingAchievements(node,total){
+  const ok=Number.isSafeInteger(total)&&total>=0;
+  const counts=ok?[Math.floor(total/1000)%10,Math.floor(total/10000)%10,Math.floor(total/100000)%10,Math.floor(total/1000000)]:[0,0,0,0];
+  const names=['燭光','紅心','金心','金剛心'], colors=['#e8a32a','#d92d43','#d4a024','#70acd5'];
+  if(node._achievementObserver)node._achievementObserver.disconnect();
+  node.replaceChildren();
+  function icon(type,gray){const d=document.createElement('span');d.className='ach-icon'+(gray?' ach-gray':'');d.setAttribute('aria-hidden','true');
+    const heart='<path d="M24 45 C12 36 2 25 2 15 C2 2 17 0 24 12 C31 0 46 2 46 15 C46 25 36 36 24 45Z" fill="'+colors[type]+'"/>';
+    const facet='<path d="M2 15 L13 7 L24 12 L35 7 L46 15 L35 27 L24 45 L13 27 Z M13 7 V27 H35 V7 M24 12 L13 27 M24 12 L35 27 M2 15 L24 45 L46 15" stroke="#fff" fill="none" stroke-width="1.5"/>';
+    d.innerHTML='<svg viewBox="0 0 48 48">'+(type===0?'<rect x="15" y="23" width="18" height="23" rx="3" fill="#e7cb89"/><path d="M24 1 C39 17 32 23 24 23 C14 23 10 16 24 1Z" fill="#e9a32c"/><path d="M24 11 Q33 23 24 21 Q17 22 24 11" fill="#fff1b7"/>':heart+(type===3?facet:'<path d="M8 15 Q9 7 17 9" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/>'))+'</svg>';return d;}
+  const rows=counts.map((n,i)=>{const row=document.createElement('div');row.className='ach-row';row.setAttribute('aria-label',names[i]+' '+n);row.title=names[i]+'：'+n.toLocaleString('zh-TW')+' 個';node.append(row);return row;});
+  function draw(){rows.forEach((row,i)=>{const n=counts[i];row.replaceChildren();if(!n){row.append(icon(i,true));return;}
+    function add(k,m){row.replaceChildren();for(let z=0;z<k;z++)row.append(icon(i,false));if(m>1){const t=document.createElement('b');t.className='ach-mult';t.textContent='×'+m.toLocaleString('zh-TW');row.append(t);}}
+    if(i===3){add(1,n);return;}add(n,1);
+    // Only compress if actual icon widths and gaps exceed available row width.
+    const fits=()=>{const a=[...row.children],gap=parseFloat(getComputedStyle(row).columnGap)||0;return a.reduce((t,e)=>t+e.getBoundingClientRect().width,0)+gap*Math.max(0,a.length-1)<=row.clientWidth+0.5;};
+    if(row.clientWidth>0&&!fits())for(let k=n-1;k>=1;k--){add(k,n-k+1);if(fits()||k===1)break;}
+  });}
+  draw();if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(draw);ro.observe(node);node._achievementObserver=ro;}else requestAnimationFrame(draw);
+}
+function ranks(id,list){const node=el(id);node.replaceChildren();for(let i=0;i<5;i++){const r=list?.[i],div=document.createElement('div');div.className='co-rank';const name=document.createElement('span'),num=document.createElement('b');name.textContent=`${i+1}. ${r?.nickname||'—'}`;name.title=r?[r.nickname,r.className].filter(Boolean).join('・'):'';num.textContent=r?ofFmt(r.coins):'—';div.append(name,num);node.append(div);}}
+function result(kind,d={}){panel('result');const ok=kind==='ok';el('success').hidden=!ok;el('simple').hidden=ok;el('result-title').hidden=ok;el('cancel').hidden=ok;el('home').hidden=!ok;
+  set('result-title',kind==='below'||kind==='empty'?'歡喜精進・福慧累積':'供養尚未確認');
+  if(ok){set('uploaded-session',Number.isSafeInteger(d.creditedCoins)?ofFmt(d.creditedCoins)+'枚':'—');set('today',Number.isSafeInteger(d.personal?.assistantToday)?ofFmt(d.personal.assistantToday)+' 枚':'—');set('total',Number.isSafeInteger(d.personal?.total)?ofFmt(d.personal.total)+' 枚':'—');renderOfferingAchievements(el('hearts'),d.personal?.total);const rank=d.ranking?.scope==='global'?d.ranking:null;ranks('today-rank',rank?.todayTop3);ranks('total-rank',rank?.totalTop3);set('rank-time',rank?.updated?'':'排行榜暫時無法取得');el('rank-time').title=rank?.updated?'榜單更新：'+new Date(rank.updated).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'';message(d.demoView?'推廣示範・查看':d.previouslyAccepted?'已確認先前批次；上方為本次新增入帳':'');}
+  else{const s=ofRead(),n=ofPending(s),target=ofThreshold(ofCount(s));set('simple',`目前已累積 ${ofFmt(n)} 枚福慧幣\n\n`+(kind==='below'?`為減少網路使用量，\n請累積滿${target}枚再上傳。\n請繼續返回精進。`:kind==='empty'?'目前尚無待供養福慧幣。\n請繼續返回精進。':'福慧幣紀錄保留，請勿清除網站資料。\n下次可安全重試。'));message('');}}
+async function confirmOffer(){if(busy)return;setBusy(true);message('正在確認供養…');try{flush();await splitPrepare(request);const a=await lock(()=>{let s=ofRead();if(!s.profile)return{kind:'profile'};s=ofMergeJournal(s);if(s.frozen.some(splitMixed))throw Error("舊混合供養批次尚待管理者查核，請勿清除網站資料。");const n=ofTotal(s.pending.filter(splitOwn))+s.frozen.filter(splitBatchOwn).reduce((a,b)=>a+ofTotal(b.rows),0),session=Number(s.session[ofSessionKey(OFFERING_SCOPE)]||0);if(!n&&!s.profile.demo)return{kind:'empty'};if(n<ofThreshold(ofCount(s))&&!s.profile.demo&&!s.frozen.some(splitBatchOwn))return{kind:'below'};const batches=splitFreeze(s);return{kind:'upload',profile:s.profile,batches,ids:batches.map(b=>b.id),session};});if(a.kind==='profile'){account('login');return;}if(a.kind!=='upload'){result(a.kind);return;}const d=await request({action:'offer',id:a.profile.id,secret:a.profile.secret,batches:a.batches,offerSource:SPLIT_KIND});if(!d.success||!d.profile||!Array.isArray(d.accepted)){if(d.code==='auth'){message('帳號需要重新確認，福慧幣仍保留');return;}throw Error('unconfirmed');}const accepted=new Set(d.accepted.filter(x=>a.ids.includes(x)));await lock(()=>{const s=ofRead();if(s.profile?.id!==a.profile.id)throw Error('account_changed');for(const b of s.frozen.filter(b=>accepted.has(b.id)))for(const r of b.rows){const k=ofSessionKey(r);s.session[k]=Math.max(0,Number(s.session[k]||0)-r.coins);}s.frozen=s.frozen.filter(b=>!accepted.has(b.id));s.profile={...d.profile,secret:a.profile.secret,count:Math.max(Number(s.profile.count||0),Number(d.profile.count||0))};ofWrite(s);});if(d.status==='below'){result('below');return;}if(d.status!=='ok'||accepted.size!==a.ids.length)throw Error('unconfirmed');result('ok',d,a.session);}catch(e){try{result('failure');message(e.message||'供養尚未確認');}catch{message('儲存異常，請勿清除網站資料。');}}finally{setBusy(false);}}
+el('identity').onclick=()=>{if(!busy&&ofRead().profile)account('edit');};el('account-open').onclick=()=>account(ofRead().profile?'edit':'login');el('login').onclick=()=>account('login');el('register').onclick=()=>account('register');el('edit').onclick=()=>account('edit');el('save').onclick=save;el('back').onclick=()=>{refresh();panel('entry');message('');};el('reveal').onclick=()=>{const s=ofRead();if(s.profile)set('recovery-secret',el('recovery-secret').textContent===s.profile.secret?'••••••':s.profile.secret);};el('confirm').onclick=confirmOffer;el('return-entry').onclick=()=>{if(!busy)el('dialog').close();};el('cancel').onclick=()=>{if(!busy)el('dialog').close();};el('home').onclick=()=>{if(!busy)location.href='../index.html';};el('dialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});window.CheckOffering={credit,open};
+})();

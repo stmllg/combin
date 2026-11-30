@@ -1,0 +1,31 @@
+let recognizer,stream,epoch=0,sid=0,previous='',lastVoice=-Infinity,recent=[],count=0,compute=0,ModuleReady,manifest;
+const send=(type,data={})=>postMessage({type,...data});
+importScripts('../speech_models/model-manager.js');
+async function prepare(){const result=await CombinModels.prepare(send);manifest=result.manifest;return result.files;}
+async function init(){const t=performance.now();const files=await prepare();const loadStart=performance.now();send('status',{text:'模型已完整保存，正在載入 WASM…'});const engineNames=['sherpa-onnx-asr.js','sherpa-onnx-wasm-main-asr.js','sherpa-onnx-wasm-main-asr.wasm'];const urls={};
+ try{for(const n of engineNames){const f=files.find(f=>f.name===n);if(!f)throw Error('模型清單缺少引擎 '+n);urls[n]=URL.createObjectURL(new Blob([f],{type:n.endsWith('.wasm')?'application/wasm':'text/javascript'}));}
+ await new Promise((resolve,reject)=>{self.Module={locateFile:p=>urls[p]||new URL('../speech_models/'+p,self.location.href).href,onRuntimeInitialized:resolve,onAbort:reject,printErr:t=>send('engineLog',{text:String(t)})};try{importScripts(urls[engineNames[0]],urls[engineNames[1]]);}catch(e){reject(e);}});
+ }finally{for(const u of Object.values(urls))URL.revokeObjectURL(u);}
+ const M=self.Module;M.FS.mkdir('/models');M.FS.mount(M.WORKERFS,{files},'/models');const path=n=>'/models/'+n;recognizer=createOnlineRecognizer(M,{featConfig:{sampleRate:16000,featureDim:80},modelConfig:{transducer:{encoder:path(manifest.roles.encoder),decoder:path(manifest.roles.decoder),joiner:path(manifest.roles.joiner)},tokens:path(manifest.roles.tokens),numThreads:1,provider:'cpu',modelType:'zipformer',debug:0},decodingMethod:'greedy_search',maxActivePaths:4,enableEndpoint:0});if(!recognizer.handle)throw Error('Sherpa 初始化失敗');send('ready',{ms:performance.now()-t,initMs:performance.now()-loadStart,version:manifest.version});}
+importScripts('recite-core.js');
+let round=null,armed=false,gate=new Recite.VoiceGate(),speechChunks=0,lastSpeech=0,lastText='',silenceFired=false,transition=[],retry=false;
+const now=()=>performance.timeOrigin+performance.now();
+function level(a){let sum=0;for(const x of a)sum+=x*x;return Math.min(100,Math.floor(Math.sqrt(sum/a.length)*32768/150));}
+function feed(samples,report=true,at=now()){
+ const t=performance.now();stream.acceptWaveform(16000,samples);while(recognizer.isReady(stream))recognizer.decode(stream);const text=recognizer.getResult(stream).text.replace(/\s/g,'');const ms=performance.now()-t;count++;compute+=ms;
+ if(text&&text!==previous){previous=text;lastText=text;if(report)send('result',{epoch,sid,text,final:false});}
+ return ms;
+}
+function reset(m){const t=performance.now();if(stream)stream.free();stream=recognizer.createStream();if(!stream.handle)throw Error('stream 建立失敗');epoch=m.epoch;sid=m.sid;previous='';count=0;compute=0;lastText='';speechChunks=0;lastSpeech=0;silenceFired=false;gate.reset();armed=false;retry=!!m.retry;
+ const clean=m.clean||m.single||retry;transition=(!clean&&m.replay&&now()-lastVoice<=200)?recent.slice():[];recent=[];
+ round={quiet:!!m.quiet||!!m.single||retry,single:!!m.single,clean:!!clean,armAt:now()+Math.max(m.single?200:0,m.pause||0),retry};
+ send('reset',{epoch,sid,ms:performance.now()-t});if(!round.quiet&&!m.pause)arm(now());
+}
+function arm(at){if(!round||armed||at<round.armAt||round.quiet&&at-lastVoice<(round.single?100:350))return false;
+ if(round.retry){round=null;transition=[];send('retry-ready',{epoch,sid});return false;}
+ armed=true;send('armed',{epoch,sid});for(const p of transition){if(p.level>=6){lastSpeech=p.at;speechChunks++;}feed(p.samples,false,p.at);}transition=[];if(lastText)send('result',{epoch,sid,text:lastText,final:false});return true;}
+function pcm(m){const a=m.samples,l=level(a),at=m.at;let ms=0;if(l>=6)lastVoice=at;
+ if(!armed&&round){if(!round.clean){transition.push({samples:a,level:l,at});if(transition.length>50)transition.shift();}const just=arm(at);if(just&&round.clean){/* current packet predates the arm; discard */}}
+ else if(armed){recent.push({samples:a,level:l,at});if(recent.length>8)recent.shift();if(l>=6){lastSpeech=at;speechChunks++;}if(round.single){if(gate.feed(l)){armed=false;round=null;send('voice-pass',{epoch,sid});}}else{ms=feed(a,true,at);if(!silenceFired&&speechChunks>=6&&lastText&&lastSpeech>0&&at-lastSpeech>=2500){silenceFired=true;armed=false;round=null;send('result',{epoch,sid,text:lastText,final:true});}}}
+ send('ack',{epoch,sid,ms,latency:now()-at,rtf:count?compute/(count*50):0,text:lastText,level:l,heap:self.Module.HEAPU8?.byteLength});}
+let busy=false;onmessage=async({data:m})=>{try{if(m.type==='init'){if(busy||recognizer)return;busy=true;await init();busy=false;}else if(m.type==='reset'&&recognizer)reset(m);else if(m.type==='block'){armed=false;round=null;transition=[];recent=[];epoch=m.epoch;}else if(m.type==='pcm'&&stream&&m.epoch===epoch&&m.sid===sid)pcm(m);}catch(e){send('error',{text:String(e?.message||e)});}};
