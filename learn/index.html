@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>歡喜背書 COMBIN V01.18.2｜正式版面與速度微調</title>
+  <title>歡喜背書 COMBIN V01.23｜手機小紅點速度微調</title>
 
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -5062,7 +5062,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     function z109Animate(ts){
       z109DotAnim=0;
       if(!z110Active()){z109StopAnim();return;}
-      const dt=z109DotLastTs?Math.min(40,Math.max(1,ts-z109DotLastTs)):16;z109DotLastTs=ts;
+      const dt=z109DotLastTs?Math.min(80,Math.max(1,ts-z109DotLastTs)):16;z109DotLastTs=ts;
       const cap=z109MaxProgress(), finishing=z113Pending===joy109Epoch;
       if(z109DotPos>=cap-.0001){z109DotPos=cap;z107DrawLine();z109StopAnim();if(finishing)z113AfterFinish();return;}
       const speaking=z110Started&&ts-z110LastVoice<z115Hold;
@@ -5071,15 +5071,17 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       const evidence=Math.max(z115Onsets,z110ModelCount);
       const error=evidence-z109DotPos;
       const correction=Math.max(-.30,Math.min(.22,error*.10));
-      let desired=speaking?base*(1+correction)*1.12:0;
+      // V01.23: mobile visual speed only; speech acceptance rules unchanged.
+      const visualSpeed=1.24;
+      let desired=speaking?base*(1+correction)*visualSpeed:0;
       // A delayed model may gently fill a missed position during a genuine pause.
       // Do not chase an audio-only estimate after speech stops.
       if(!speaking&&!finishing&&z110Started&&z110ModelCount>z109DotPos+.55)desired=base*.65;
       if(finishing)desired=base;
       if(!speaking&&!finishing&&desired===0){z109StopAnim();return;}
       // No distance-dependent sprint. Bound speed and smooth all changes.
-      z112Velocity+=(desired-z112Velocity)*(1-Math.exp(-dt/100));
-      z112Velocity=Math.min(1/100*1.22*(speaking&&!finishing?1.12:1),Math.max(0,z112Velocity));
+      z112Velocity+=(desired-z112Velocity)*(1-Math.exp(-dt/(speaking&&!finishing?65:100)));
+      z112Velocity=Math.min(1/100*1.22*(speaking&&!finishing?visualSpeed:1),Math.max(0,z112Velocity));
       const limit=(!speaking&&!finishing)?Math.min(cap,z110ModelCount):cap;
       z109DotPos=Math.min(cap,Math.max(z109DotPos,Math.min(limit,z109DotPos+dt*z112Velocity)));
       z107DrawLine();
