@@ -79,11 +79,23 @@ window.addEventListener('resize',scheduleGuideFit);
 if(document.fonts)document.fonts.ready.then(scheduleGuideFit);
 guide.querySelectorAll('img').forEach(img=>{img.addEventListener('load',scheduleGuideFit);img.addEventListener('error',scheduleGuideFit);});
 
+// V01.29: remember the one-time setup guide across browser tabs and launches.
 let manualGuide=false,guideSeen=false;
-try{guideSeen=sessionStorage.getItem('combin-entry-guide-v25')==='done';}catch(e){}
-let initialGuide=entryMobile&&!entryStandalone&&!guideSeen&&matchMedia('(orientation: portrait)').matches;
+const guideSeenKey='combin-entry-guide-v25';
+function rememberEntryGuide(){
+  guideSeen=true;
+  try{localStorage.setItem(guideSeenKey,'done');}catch(e){}
+  try{sessionStorage.setItem(guideSeenKey,'done');}catch(e){}
+}
+try{guideSeen=localStorage.getItem(guideSeenKey)==='done';}catch(e){}
+try{guideSeen=guideSeen||sessionStorage.getItem(guideSeenKey)==='done';}catch(e){}
+if(guideSeen||entryStandalone)rememberEntryGuide();
+let initialGuide=entryMobile&&!entryLine&&!entryStandalone&&!guideSeen&&matchMedia('(orientation: portrait)').matches;
+// Save as soon as page 2 is shown: users install from the browser menu,
+// without needing to tap a confirmation button on this page.
+if(initialGuide)rememberEntryGuide();
 function entryLayout(){const show=entryLine||manualGuide||initialGuide,portrait=entryMobile&&matchMedia('(orientation: portrait)').matches;const page=entryLine?1:2;guide.hidden=!show;guide.querySelectorAll('.guide-page').forEach(el=>el.hidden=Number(el.dataset.page)!==page);rotate.hidden=show||!portrait||!document.getElementById('teacher-player').hidden;main.inert=show||!rotate.hidden;if(show)scheduleGuideFit();}
-function dismissEntryGuide(){if(entryLine)return;manualGuide=false;initialGuide=false;try{sessionStorage.setItem('combin-entry-guide-v25','done');}catch(e){}entryLayout();}
+function dismissEntryGuide(){if(entryLine)return;manualGuide=false;initialGuide=false;rememberEntryGuide();entryLayout();}
 const entryOrientation=matchMedia('(orientation: portrait)');function entryOrientationChanged(){if(!entryOrientation.matches&&!entryLine&&(initialGuide||manualGuide))dismissEntryGuide();else entryLayout();}if(entryOrientation.addEventListener)entryOrientation.addEventListener('change',entryOrientationChanged);else entryOrientation.addListener(entryOrientationChanged);window.addEventListener('resize',entryLayout);guideClose.onclick=dismissEntryGuide;guide.addEventListener('click',e=>{if(e.target===guide)dismissEntryGuide();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!guide.hidden)dismissEntryGuide();});entryLayout();
 const classic=params.get('classic');
 const target=new URLSearchParams({classic:/^[a-zA-Z0-9_-]+$/.test(classic||'')?classic:'xiu_xin'});
