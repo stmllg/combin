@@ -1,6 +1,9 @@
-COMBIN V01.21 手機實測修正版
-依路徑覆蓋根目錄 index.html、learn/index.html、check/index.html、check/offering.css。
-兩支影片留在根目錄，名稱 Z_reciting_buddha_name.mp4、Z_merit_dedication.mp4。
-保留原有模型、教材、其他 JS 及 Google Apps Script。
-分享保留雙圖及 400KB 上限，直接 Canvas 繪製，失敗才使用 html2canvas；完成後可分享或儲存。
+COMBIN V01.22 手機修正版（包含 V01.21）
+依 ZIP 內路徑覆蓋至 combin 根目錄。
+右1：開始背書／觀看結果／從頭開始；觀察畫面仍可返回經文。
+右2：空白／即時觀察／持續進度。
+右3：圓滿供養；右4：返回首頁（固定位置）。
+返回共同入口前停止收音，重試保存未寫入的福慧幣，不自動上傳。啟動或結算中暫停返回按鍵。
+兩支影片留在根目錄：Z_reciting_buddha_name.mp4、Z_merit_dedication.mp4。
+原有模型、教材、其他 JS 及 Google Apps Script 不更動。
 手機實測仍需確認。
