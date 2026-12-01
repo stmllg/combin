@@ -1944,6 +1944,7 @@ layout();
         return;
       }
 
+      follow313Recover();
       joy109RecoverCredit();
       const state = JSON.parse(classicStorage.getItem('APP_SAVED_STATE_V971')||'null') || pendingRestoredState;
       joy109Credit=state.joy109Credit||{key:'',lines:[]};
@@ -3424,6 +3425,7 @@ layout();
       if(!currentDayPlan){showToast('今日排程尚未載入',2500);return;}
       stopMp4RangePlayback();haltGuideRunnerImmediately();releaseMicrophoneResources();
       classicStorage.removeItem('INDEPENDENT_UNLOCKED_DATE_V971');
+      follow313Recover();classicStorage.removeItem(FOLLOW313_KEY);
       joy109Credit={key:'',lines:[]};currentCycleCount=0;isManualSelected=false;
       of02AdvanceToStage(currentDayPlan.start&&currentDayPlan.start<=CLASSIC_TOTAL_SENTENCES?'new_gendu':'cumulative_gendu');
       renderUI();
@@ -4030,6 +4032,50 @@ layout();
       return range.end;
     }
 
+    // V3.1.3: 跟讀逐句入帳。獨立保存本遍已入帳句子，不改自讀帳本。
+    const FOLLOW313_KEY='FOLLOW313_CREDIT';
+    function follow313Recover(){
+      const raw=classicStorage.getItem(FOLLOW313_KEY);
+      if(!raw)return null;
+      const credit=JSON.parse(raw);
+      if(credit.pending){
+        const p=credit.pending;
+        localStorage.setItem(OFFERING_JOURNAL_PREFIX+p.id,JSON.stringify(p.row));
+        if(!credit.lines.includes(p.line))credit.lines.push(p.line);
+        delete credit.pending;
+        classicStorage.setItem(FOLLOW313_KEY,JSON.stringify(credit));
+      }
+      return credit;
+    }
+    function follow313Key(range){return [getNormalizedDateStr(),practicePhase,currentCycleCount,range.sentenceA,range.sentenceB,range.start,range.end].join('|');}
+    function follow313Start(session,target){
+      const range=session.range,key=follow313Key(range);
+      let credit=follow313Recover();
+      if(!credit||credit.key!==key){credit={key,lines:[]};classicStorage.setItem(FOLLOW313_KEY,JSON.stringify(credit));}
+      session.followCredit=credit;
+      session.followNext=range.sentenceA-1;
+      // 定位到中途時，不補發定位點之前的句子。
+      while(session.followNext<range.sentenceB&&scriptureData[session.followNext].end<=target)session.followNext++;
+    }
+    function follow313Through(session,time){
+      // 每個影格只檢查秒數；到句尾才讀寫儲存空間。
+      if(session.followNext>=session.range.sentenceB||!Number.isFinite(scriptureData[session.followNext]?.end)||time<scriptureData[session.followNext].end)return;
+      let credit=follow313Recover();
+      if(!credit||credit.key!==session.followCredit?.key)throw Error('跟讀進度已變更');
+      while(session.followNext<session.range.sentenceB){
+        const i=session.followNext,end=scriptureData[i]?.end;
+        if(!Number.isFinite(end)||time<end)break;
+        if(!credit.lines.includes(i)){
+          const row={date:ofDay(),classic:CURRENT_CLASSIC_ID,group:urlParams.get('g')||urlParams.get('group')||'',start:START_PARAM||'',source:OFFERING_SOURCE,coins:1};
+          credit.pending={id:ofRandom(16),row,line:i};
+          classicStorage.setItem(FOLLOW313_KEY,JSON.stringify(credit));
+          credit=follow313Recover();
+        }
+        session.followNext++;
+      }
+      session.followCredit=credit;
+    }
+
     function stopMp4RangePlayback() {
       const session = mp4RangeSession;
       mp4RangeSession = null; // 先失效，避免 pause/seeked 或舊 play Promise 再啟動。
@@ -4109,6 +4155,8 @@ layout();
           return;
         }
         if (t < range.start - 0.015) { fail('⚠️ 影片定位偏離本句，請再按跟讀'); return; }
+        try { if (!video.paused || video.ended) follow313Through(session,t); }
+        catch(e) { fail('⚠️ 福慧幣儲存異常，請檢查手機空間後再按跟讀'); return; }
         if (t >= mp4SafeStopTime(range, video.playbackRate, target) || video.ended) { finish(); return; }
         if (!video.paused) {
           if (video.style.visibility === 'hidden') video.style.visibility = '';
@@ -4120,10 +4168,14 @@ layout();
       on('seeking', () => {
         if (live() && !session.waitingRepeat) {
           video.muted = true;
+          if (!session.starting && !session.preparingSeek) {
+            session.followNext=range.sentenceA-1;
+            while(session.followNext<range.sentenceB&&scriptureData[session.followNext].end<=video.currentTime)session.followNext++;
+          }
           if (!session.keepVisible) video.style.visibility = 'hidden';
         }
       });
-      on('ended', () => { if (live() && !session.starting && !session.waitingRepeat) finish(); });
+      on('ended', check);
       on('error', () => fail('⚠️ 跟讀影片讀取失敗'));
       on('pause', () => {
         if (live() && video.paused && !video.ended && !session.starting && !session.waitingRepeat) {
@@ -4146,6 +4198,7 @@ layout();
         }, 15000);
         try {
           session.preparingSeek = true;
+          follow313Start(session,nextTarget);
           video.pause();
           video.playbackRate = mp4Speed;
           if (video.seeking || Math.abs(video.currentTime - nextTarget) > 0.001) video.currentTime = nextTarget;
@@ -4202,8 +4255,7 @@ layout();
       const hasCumulative = cRepeat > 0 && currentDayPlan.cStart && currentDayPlan.cEnd;
 
       currentCycleCount++;
-      const earned = calculateSentenceCount();
-      if(currentCoreMode!=='mode3')addCoins(earned);
+      // 跟讀與自讀均已逐句入帳；整遍完成僅增加遍數。
 
       if (practicePhase === 'new_gendu') {
         if (currentCycleCount < newRepeat) {
@@ -4935,6 +4987,7 @@ async function splitPrepare291Original(send){
 function ofStateLock(fn){return ofDiag291.run("本機資料鎖與處理（可能含連線）",()=>ofStateLock291Original(fn));}
 function ofStateLock291Original(fn){return CombinAccount.stateLock(fn);}
 function ofMergeJournal(s){
+  follow313Recover();
   joy109RecoverCredit();
   const rows=ofJournal(s);
   for(const {id,row} of rows){ofUpdateEntry(s,row);const key=ofSessionKey(row);s.session[key]=(s.session[key]||0)+row.coins;s.applied.push(id);}
@@ -4979,7 +5032,7 @@ const ofDiag291=(()=>{
  function run(label,fn){const r=active,t=clock();if(!r)return fn();stamp(r,label+' 開始');let p;try{p=fn();}catch(e){stamp(r,label+' 異常',t);throw e;}return Promise.resolve(p).then(v=>{stamp(r,label+' 結束',t);return v;},e=>{stamp(r,label+' 異常',t);throw e;});}
  function request(payload,fn){const r=active,t=clock();const a=['login','offer','rank'].includes(payload.action)?payload.action:'other';if(!r||!permitted())return fn(null);const label='網路 '+a;stamp(r,label+' 開始');const ctx={mark:(s,extra)=>stamp(r,label+' '+s,t,extra)};return fn(ctx).then(v=>{ctx.mark('完成',{success:v?.success===true,has_ranking:!!v?.ranking});const d=v?.cloud_diagnostic;if(d&&typeof d.version==='string'&&Number.isFinite(d.total_ms)&&d.total_ms>=0&&Array.isArray(d.events)&&d.events.every(e=>e&&typeof e.stage==='string'&&Number.isFinite(e.at_ms)&&Number.isFinite(e.duration_ms))){ctx.mark('雲端分段計時',{cloud_version:d.version,cloud_total_ms:d.total_ms,cloud_events:d.events.map(e=>({stage:String(e.stage),at_ms:Number(e.at_ms),duration_ms:Number(e.duration_ms)})),client_minus_cloud_ms:Math.round(clock()-t)-Number(d.total_ms)});}else{ctx.mark('雲端計時未回傳');}return v;},e=>{ctx.mark('異常',{aborted:e?.name==='AbortError'});throw e;});}
  function display(kind,fn){const r=active,t=clock();stamp(r,'結果畫面開始',undefined,{kind});try{return fn();}finally{stamp(r,'結果 DOM 完成',t);if(r)requestAnimationFrame(()=>requestAnimationFrame(()=>stamp(r,'結果畫面繪製機會',t)));install();}}
- function report(){return JSON.stringify({version:'V3.1.2',program:'green',unit:'ms',sessions:history.map(({start,...r})=>r)},null,2);}
+ function report(){return JSON.stringify({version:'V3.1.3',program:'green',unit:'ms',sessions:history.map(({start,...r})=>r)},null,2);}
  function show(){if(!permitted())return;const d=document.createElement('dialog');d.style.cssText='width:min(90vw,720px);max-height:85vh;padding:16px;background:white;color:#173c28;border:2px solid #397b48;border-radius:12px;z-index:2147483647';const title=document.createElement('h2');title.textContent='供養耗時檢測報告';const ta=document.createElement('textarea');ta.readOnly=true;ta.value=report();ta.style.cssText='display:block;width:100%;height:40vh;font-size:16px;box-sizing:border-box';const info=document.createElement('p');info.textContent='可下載 TXT 或複製內容交給檢查人員。';const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='font-size:20px;padding:10px;margin:4px';b.onclick=fn;return b;};d.append(title,info,ta,btn('下載檢測 TXT',()=>{const u=URL.createObjectURL(new Blob([report()],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='COMBIN_供養檢測_green_'+Date.now()+'.txt';d.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}),btn('複製報告',async()=>{try{await navigator.clipboard.writeText(report());info.textContent='已複製';}catch(_){ta.focus();ta.select();info.textContent='請長按選取文字後複製';}}),btn('關閉',()=>d.close()));d.addEventListener('close',()=>d.remove());(document.fullscreenElement||document.body).append(d);d.showModal();}
  async function shareReport(){
   if(!permitted()||!history.length)return;
