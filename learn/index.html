@@ -1011,7 +1011,7 @@
 #of-copy-recovery{font-size:clamp(12px,3.2dvh,16px);padding:4px 10px;}
 #leaderboard-modal-overlay{height:100dvh;padding:max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));background:#13281c;}
 #leaderboard-modal-overlay .leaderboard-card{position:relative;isolation:isolate;overflow:hidden;width:100%;height:100%;max-width:1400px;border:1px solid #9cbd9c;border-radius:12px;background:#dcefdc;color:#194f2c;padding:clamp(4px,1.4dvh,11px);gap:clamp(4px,1.4dvh,10px);display:flex;flex-direction:column;justify-content:initial;}
-#of-rain{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;z-index:2;opacity:1;}
+#of-rain{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;z-index:100;opacity:1;}
 .of-result-header,.of-result-footer,.of-result-grid,.of-result-simple{position:relative;z-index:1;}
 .of-result-header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:4px;background:#dcefdc;min-height:clamp(24px,8dvh,42px);white-space:nowrap;}
 .of-result-header .of-id{font-weight:800;font-size:clamp(10px,2.1vw,16px);overflow:hidden;text-overflow:ellipsis;}
@@ -4316,8 +4316,11 @@
     function triggerOfferingCoinRain(targetCanvas) {
       const canvas = targetCanvas || document.getElementById('flowerCanvas');
       if (!canvas) return;
+      const generation = (canvas._rainGeneration || 0) + 1;
+      canvas._rainGeneration = generation;
       canvas.style.display = 'block';
       const ctx = canvas.getContext('2d');
+      if (!ctx) { canvas.style.display = 'none'; return; }
       canvas.width = canvas.clientWidth || window.innerWidth;
       canvas.height = canvas.clientHeight || window.innerHeight;
 
@@ -4342,6 +4345,10 @@
       const duration = 5500;
 
       function animateCoinRain(now) {
+        if (canvas._rainGeneration !== generation) return;
+        if (!canvas.isConnected || !canvas.getClientRects().length || canvas.closest('dialog:not([open])')) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height); canvas.style.display = 'none'; return;
+        }
         let elapsed = now - startTime;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -4779,11 +4786,11 @@ const ofDiag291=(()=>{
  function begin(){const r={started_at:new Date().toISOString(),start:clock(),events:[]};history.push(r);if(history.length>10)history.shift();active=r;stamp(r,'確認供養按鍵');return r;}
  function finish(r){stamp(r,'主流程結束',r.start);if(active===r)active=null;install();}
  function run(label,fn){const r=active,t=clock();if(!r)return fn();stamp(r,label+' 開始');let p;try{p=fn();}catch(e){stamp(r,label+' 異常',t);throw e;}return Promise.resolve(p).then(v=>{stamp(r,label+' 結束',t);return v;},e=>{stamp(r,label+' 異常',t);throw e;});}
- function request(payload,fn){const r=active,t=clock();const a=['login','offer','rank'].includes(payload.action)?payload.action:'other';if(!r)return fn(null);const label='網路 '+a;stamp(r,label+' 開始');const ctx={mark:(s,extra)=>stamp(r,label+' '+s,t,extra)};return fn(ctx).then(v=>{ctx.mark('完成',{success:v?.success===true,has_ranking:!!v?.ranking});const d=v?.cloud_diagnostic;if(['V3.0','V02.8.9.2'].includes(d?.version)&&Array.isArray(d.events)){ctx.mark('雲端分段計時',{cloud_version:d.version,cloud_total_ms:d.total_ms,cloud_events:d.events.map(e=>({stage:String(e.stage),at_ms:Number(e.at_ms),duration_ms:Number(e.duration_ms)})),client_minus_cloud_ms:Math.round(clock()-t)-Number(d.total_ms)});}else{ctx.mark('雲端計時未回傳');}return v;},e=>{ctx.mark('異常',{aborted:e?.name==='AbortError'});throw e;});}
+ function request(payload,fn){const r=active,t=clock();const a=['login','offer','rank'].includes(payload.action)?payload.action:'other';if(!r)return fn(null);const label='網路 '+a;stamp(r,label+' 開始');const ctx={mark:(s,extra)=>stamp(r,label+' '+s,t,extra)};return fn(ctx).then(v=>{ctx.mark('完成',{success:v?.success===true,has_ranking:!!v?.ranking});const d=v?.cloud_diagnostic;if(d&&typeof d.version==='string'&&Number.isFinite(d.total_ms)&&d.total_ms>=0&&Array.isArray(d.events)&&d.events.every(e=>e&&typeof e.stage==='string'&&Number.isFinite(e.at_ms)&&Number.isFinite(e.duration_ms))){ctx.mark('雲端分段計時',{cloud_version:d.version,cloud_total_ms:d.total_ms,cloud_events:d.events.map(e=>({stage:String(e.stage),at_ms:Number(e.at_ms),duration_ms:Number(e.duration_ms)})),client_minus_cloud_ms:Math.round(clock()-t)-Number(d.total_ms)});}else{ctx.mark('雲端計時未回傳');}return v;},e=>{ctx.mark('異常',{aborted:e?.name==='AbortError'});throw e;});}
  function display(kind,fn){const r=active,t=clock();stamp(r,'結果畫面開始',undefined,{kind});try{return fn();}finally{stamp(r,'結果 DOM 完成',t);if(r)requestAnimationFrame(()=>requestAnimationFrame(()=>stamp(r,'結果畫面繪製機會',t)));install();}}
- function report(){return JSON.stringify({version:'V3.1',program:'learn',unit:'ms',sessions:history.map(({start,...r})=>r)},null,2);}
+ function report(){return JSON.stringify({version:'V3.1.1',program:'learn',unit:'ms',sessions:history.map(({start,...r})=>r)},null,2);}
  function show(){const d=document.createElement('dialog');d.style.cssText='width:min(90vw,720px);max-height:85vh;padding:16px;background:white;color:#173c28;border:2px solid #397b48;border-radius:12px;z-index:2147483647';const title=document.createElement('h2');title.textContent='供養耗時檢測報告';const ta=document.createElement('textarea');ta.readOnly=true;ta.value=report();ta.style.cssText='display:block;width:100%;height:40vh;font-size:16px;box-sizing:border-box';const info=document.createElement('p');info.textContent='可下載 TXT 或複製內容交給檢查人員。';const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='font-size:20px;padding:10px;margin:4px';b.onclick=fn;return b;};d.append(title,info,ta,btn('下載檢測 TXT',()=>{const u=URL.createObjectURL(new Blob([report()],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='COMBIN_供養檢測_learn_'+Date.now()+'.txt';d.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}),btn('複製報告',async()=>{try{await navigator.clipboard.writeText(report());info.textContent='已複製';}catch(_){ta.focus();ta.select();info.textContent='請長按選取文字後複製';}}),btn('關閉',()=>d.close()));d.addEventListener('close',()=>d.remove());(document.fullscreenElement||document.body).append(d);d.showModal();}
- function install(){try{for(const id of ["btn-confirm-offering","btn-rejoice-close"]){const target=document.getElementById(id);if(!target||!target.parentElement||target.parentElement.querySelector('[data-ofdiag291]'))continue;const b=document.createElement('button');b.type='button';b.dataset.ofdiag291='1';b.textContent='匯出耗時檢測';b.style.cssText='background:#d9ecff;color:#174b70;border:1px solid #174b70;border-radius:8px;padding:6px 10px;font-size:clamp(14px,3vh,20px);font-weight:bold';b.onclick=show;target.parentElement.append(b);}}catch(_){} }
+ function install(){try{const target=document.getElementById('btn-rejoice-close');if(!target||!target.parentElement)return;const host=target.closest('dialog,#leaderboard-modal-overlay');if(!host)return;let b=host.querySelector('[data-ofdiag291]');if(!b){b=document.createElement('button');b.type='button';b.dataset.ofdiag291='1';b.textContent='匯出耗時檢測';b.style.cssText='background:#d9ecff;color:#174b70;border:1px solid #174b70;border-radius:8px;padding:6px 10px;font-size:clamp(14px,3vh,20px);font-weight:bold';b.onclick=show;}if(b.parentElement!==target.parentElement)target.parentElement.append(b);}catch(_){} }
  return {begin,finish,run,request,display,install};
 })();
 
@@ -4942,7 +4949,7 @@ function ofRenderRanks(list,container='today-rank-list'){
 function ofConfirm(){if(offeringBusy)return;const diagRun=ofDiag291.begin();return ofDiag291.run("供養主流程（含操作鎖）",()=>CombinAccount.actionLock(()=>ofDiag291.run("取得操作鎖後",ofConfirmLocked))).finally(()=>ofDiag291.finish(diagRun)).catch(e=>ofSetText('of-entry-hint',e.message||'供養處理失敗'));}
 async function ofConfirmLocked() {
   if(offeringBusy)return;
-  ofSetBusy(true);let attempt,ackSaved=false;
+  ofSetBusy(true);ofSetText('of-entry-hint','');let attempt,ackSaved=false;
   try {
     if(ofPending()<=0&&ofRead().profile?.demo!==true){ofSetText('of-entry-hint','目前尚無待供養福慧幣，請繼續精進。');ofSetBusy(false);return;}
     await splitPrepare(ofRequest);
