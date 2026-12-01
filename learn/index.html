@@ -1129,7 +1129,7 @@
 #standalone-video-overlay .standalone-right{width:calc(68px + env(safe-area-inset-right,0px));padding-right:env(safe-area-inset-right,0px);padding-left:4px;}
 #standalone-video-overlay #standalone-video{flex:1 1 0;min-width:0;width:0;height:100%;object-fit:contain;box-sizing:border-box;border-left:2px solid #1E293B;border-right:2px solid #1E293B;}
 #standalone-home{background:#DF913C!important;color:#fff!important;border-color:#DF913C!important;max-width:100%;max-height:100%;}
-</style></head>
+</style><style id="combin-v287-fixed-practice">.v287-hide-nav{display:none!important;}</style></head>
 <body>
 
   <div id="standalone-video-overlay">
@@ -1644,13 +1644,13 @@
         desc:'', detail:'',
         button:'確定開始', color:'#2563EB', mode:'mode2' },
       new_zidu: { group:'今天新進度', title:'自己念',
-        desc:'清楚念出聲，念完一句自動換句。\n也可按左4上一句、右4下一句。', detail:'',
+        desc:'清楚念出聲，念完一句自動換句。', detail:'',
         button:'確定開始', color:'#059669', mode:'mode3' },
       cumulative_gendu: { group:'從第一句串習', title:'跟著念',
         desc:'', detail:'',
         button:'確定開始', color:'#EA580C', mode:'mode2' },
       cumulative_zidu: { group:'從第一句串習', title:'自己念',
-        desc:'清楚念出聲，念完一句自動換句。\n也可按左4上一句、右4下一句。', detail:'',
+        desc:'清楚念出聲，念完一句自動換句。', detail:'',
         button:'確定開始', color:'#9333EA', mode:'mode3' }
     };
     let of02AwaitingStageConfirmation = false;
@@ -3339,8 +3339,10 @@
       const isRecordRunning = isMode4 && isUserRecording;
       for (const [id,cls,label,normal] of [['btn-speed-down','z107-prev','上一句','慢-'],['btn-speed-up','z107-next','下一句','快+']]) {
         const b=document.getElementById(id); if(!b) continue;
-        b.classList.toggle('z107-nav',isMode3); b.classList.toggle(cls,isMode3);
-        b.textContent=isMode3?label:normal;
+        const manualNav = isMode3 && practicePhase === 'completed' && isIndependentModeUnlocked();
+        b.classList.toggle('v287-hide-nav',isMode3 && !manualNav);
+        b.classList.toggle('z107-nav',manualNav); b.classList.toggle(cls,manualNav);
+        b.textContent=manualNav?label:normal;
       }
 
       if (btnGendu) {
@@ -3480,7 +3482,7 @@
         isGuideActive=true;
         currentLineIndex=Math.max(z107Bounds()[0],Math.min(z107Bounds()[1],currentLineIndex));
         startGuideRunner();
-        if(!micOk) z107Status('收音未啟動，可手動換句','warn');
+        if(!micOk) z107Status((practicePhase==='completed'&&isIndependentModeUnlocked()?'收音未啟動，可手動換句':'收音未啟動，請檢查麥克風'),'warn');
         updateModeButtonsStyle(); saveCurrentAppState();
       } finally { z107Starting=false; }
     }
@@ -5158,7 +5160,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
         }else{handleCycleCompletion();return;}
       }else currentLineIndex=Math.max(a,Math.min(b,currentLineIndex+dir));
       currentCharIndexFloat=0;isUserManualScrolling=false;
-      z117Continuing=!manual&&dir>0&&currentLineIndex>a;z107Reset(wait);if(!z108MicReady())z107Status('收音未啟動，可手動換句','warn');
+      z117Continuing=!manual&&dir>0&&currentLineIndex>a;z107Reset(wait);if(!z108MicReady())z107Status((practicePhase==='completed'&&isIndependentModeUnlocked()?'收音未啟動，可手動換句':'收音未啟動，請檢查麥克風'),'warn');
       z107DrawLine();scrollToAlignTop(currentLineIndex);updateModeButtonsStyle();saveCurrentAppState();
     }
     async function z108RecoverMic(){
@@ -5168,11 +5170,12 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       try{
         const ok=await ensureMicrophoneActive();
         if(token!==z107Generation||currentCoreMode!=='mode3'||!isGuideActive||document.hidden)return;
-        if(ok){z107Reset();z107StartTimer();}else z107Status('收音未啟動，可手動換句','warn');
+        if(ok){z107Reset();z107StartTimer();}else z107Status((practicePhase==='completed'&&isIndependentModeUnlocked()?'收音未啟動，可手動換句':'收音未啟動，請檢查麥克風'),'warn');
         z108Debug(true);
       }finally{z107Starting=false;}
     }
     function z107Manual(dir){
+      if(practicePhase!=='completed'||!isIndependentModeUnlocked())return;
       if(currentCoreMode!=='mode3'||of02AwaitingStageConfirmation||isSelectingMarkA||isSelectingMarkB||!parsedTextLines.length)return;
       z108PrepareRange();
       if(!isGuideActive){isGuideActive=true;const [a,b]=z107Bounds();currentLineIndex=Math.max(a,Math.min(b,currentLineIndex));startGuideRunner();updateModeButtonsStyle();}

@@ -1196,7 +1196,7 @@
 #standalone-video-overlay .standalone-right{width:calc(68px + env(safe-area-inset-right,0px));padding-right:env(safe-area-inset-right,0px);padding-left:4px;}
 #standalone-video-overlay #standalone-video{flex:1 1 0;min-width:0;width:0;height:100%;object-fit:contain;box-sizing:border-box;border-left:2px solid #1E293B;border-right:2px solid #1E293B;}
 #standalone-home{background:#DF913C!important;color:#fff!important;border-color:#DF913C!important;max-width:100%;max-height:100%;}
-</style></head>
+</style><style id="combin-v287-fixed-practice">.v287-hide-nav{display:none!important;}</style></head>
 <body>
 <section id="entry-guide" hidden aria-label="手機開啟說明"><article><div class="guide-page" data-page="1"><h2>LINE 內建瀏覽器</h2><p class="guide-reminder"><strong>已有向日葵 APP <img class="guide-inline-app" src="../icon-180.png" alt="向日葵 APP 圖示"></strong>，不用再安裝，請到主螢幕按向日葵開始背書。</p><p class="guide-first-use">第一次使用：請依下列安裝。</p><div class="guide-row"><p>請按手機最右下角白底的三點</p><svg class="guide-symbol guide-dots" viewBox="0 0 30 44" aria-label="直式三點"><rect width="30" height="44" rx="5" fill="white"/><circle cx="15" cy="10" r="4.8" fill="black"/><circle cx="15" cy="22" r="4.8" fill="black"/><circle cx="15" cy="34" r="4.8" fill="black"/></svg></div><h2>蘋果手機</h2><p>選擇「<strong>在瀏覽器開啟</strong>」。</p><hr><h2>其他牌手機</h2><p>選擇「<strong>以預設瀏覽器開啟</strong>」。</p></div><div class="guide-page" data-page="2" hidden><p class="guide-reminder"><strong>已有向日葵 APP <button id="entry-guide-close" class="guide-inline-close" type="button" aria-label="關閉設定說明，進入程式" title="關閉設定說明"><img class="guide-inline-app" src="../icon-180.png" alt="向日葵 APP 圖示"></button></strong>，不用再安裝，請到主螢幕按向日葵開始背書。</p><p class="guide-first-use">第一次使用：請依下列安裝。</p><div id="guide-install-steps"><h2>蘋果手機</h2><div class="guide-row"><svg class="guide-symbol guide-share" viewBox="0 0 48 54" aria-label="分享圖示"><path d="M14 21 H6 V49 H42 V21 H34 M24 34 V4 M12 16 L24 4 L36 16" stroke="white" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><p>點選分享圖示，向上滑找到「<strong>加入主螢幕</strong>」。</p></div><hr><h2>其他牌手機</h2><div class="guide-row"><svg class="guide-symbol guide-dots" viewBox="0 0 30 44" aria-label="直式三點"><rect width="30" height="44" rx="5" fill="white"/><circle cx="15" cy="10" r="4.8" fill="black"/><circle cx="15" cy="22" r="4.8" fill="black"/><circle cx="15" cy="34" r="4.8" fill="black"/></svg><p>再按右下角三點，看見「<strong>新增頁面至</strong>」，再選「主螢幕」。</p></div></div></div></article></section><section id="entry-rotate" hidden aria-label="手機橫放提醒"><div class="phone-shape" aria-hidden="true"></div><h1>請將手機橫放</h1><p>靜心進入經文天地 ｜ 以獲最佳誦讀視野</p></section>
 <script>
@@ -1791,13 +1791,13 @@ layout();
         desc:'', detail:'',
         button:'確定開始', color:'#2563EB', mode:'mode2' },
       new_zidu: { group:'今天新進度', title:'自己念',
-        desc:'清楚念出聲，念完一句自動換句。\n也可按左4上一句、右4下一句。', detail:'',
+        desc:'清楚念出聲，念完一句自動換句。', detail:'',
         button:'確定開始', color:'#059669', mode:'mode3' },
       cumulative_gendu: { group:'從第一句串習', title:'跟著念',
         desc:'', detail:'',
         button:'確定開始', color:'#EA580C', mode:'mode2' },
       cumulative_zidu: { group:'從第一句串習', title:'自己念',
-        desc:'清楚念出聲，念完一句自動換句。\n也可按左4上一句、右4下一句。', detail:'',
+        desc:'清楚念出聲，念完一句自動換句。', detail:'',
         button:'確定開始', color:'#9333EA', mode:'mode3' }
     };
     let of02AwaitingStageConfirmation = false;
@@ -1828,7 +1828,7 @@ layout();
       document.getElementById('of02-stage-title').textContent = info.title;
       const stageDesc = document.getElementById('of02-stage-desc');
       const stageDetail = document.getElementById('of02-stage-detail');
-      stageDesc.textContent = IS_GREEN&&info.mode==='mode3'?'清楚念出聲，念完一句自動換句。\n左4下一句、右4上一句。':info.desc;
+      stageDesc.textContent = IS_GREEN&&info.mode==='mode3'?'清楚念出聲，念完一句自動換句。':info.desc;
       stageDesc.style.display = info.desc ? '' : 'none';
       stageDetail.textContent = info.detail;
       stageDetail.style.display = info.detail ? '' : 'none';
@@ -3426,7 +3426,7 @@ layout();
       updateModeButtonsStyle();updateVisualDisplay();
     }
     function greenNav(dir){
-      if(!greenRest()&&currentCoreMode==='mode3'){z107Manual(dir);return;}
+      if(!greenRest()&&currentCoreMode==='mode3')return;
       if(currentCoreMode==='mode4')triggerCompareSpeedChange(dir*.1);else if(currentCoreMode==='mode2'||greenRest())triggerMp4SpeedChange(dir*.1);else triggerPdfSpeedChange(dir*.1);
     }
     function renderUI() {
@@ -3523,11 +3523,13 @@ layout();
       const isGenduPlaying = isMode2 && !!mp4RangeSession;
       const isZiduRunning = isMode3 && isGuideActive;
       const isRecordRunning = isMode4 && isUserRecording;
-      if(IS_GREEN){const self=isMode3&&!greenRest();for(const [id,txt,normal] of [['green-next','下一句','加快'],['green-prev','上一句','減慢']]){const el=document.getElementById(id);if(el){el.textContent=self?txt:normal;el.classList.toggle('z107-nav',self);el.classList.toggle(id==='green-prev'?'z107-prev':'z107-next',self);}}}
+      if(IS_GREEN){const hide=isMode3&&!greenRest();for(const [id,normal] of [['green-next','加快'],['green-prev','減慢']]){const el=document.getElementById(id);if(el){el.textContent=normal;el.classList.toggle('v287-hide-nav',hide);el.classList.remove('z107-nav','z107-prev','z107-next');}}}
       for (const [id,cls,label,normal] of [['btn-speed-down','z107-prev','上一句','慢-'],['btn-speed-up','z107-next','下一句','快+']]) {
         const b=document.getElementById(id); if(!b) continue;
-        b.classList.toggle('z107-nav',isMode3); b.classList.toggle(cls,isMode3);
-        b.textContent=isMode3?label:normal;
+        const manualNav = isMode3 && false;
+        b.classList.toggle('v287-hide-nav',isMode3 && !manualNav);
+        b.classList.toggle('z107-nav',manualNav); b.classList.toggle(cls,manualNav);
+        b.textContent=manualNav?label:normal;
       }
 
       if (btnGendu) {
@@ -3667,7 +3669,7 @@ layout();
         isGuideActive=true;
         currentLineIndex=Math.max(z107Bounds()[0],Math.min(z107Bounds()[1],currentLineIndex));
         startGuideRunner();
-        if(!micOk) z107Status('收音未啟動，可手動換句','warn');
+        if(!micOk) z107Status('收音未啟動，請檢查麥克風','warn');
         updateModeButtonsStyle(); saveCurrentAppState();
       } finally { z107Starting=false; }
     }
@@ -5353,7 +5355,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
         }else{handleCycleCompletion();return;}
       }else currentLineIndex=Math.max(a,Math.min(b,currentLineIndex+dir));
       currentCharIndexFloat=0;isUserManualScrolling=false;
-      z117Continuing=!manual&&dir>0&&currentLineIndex>a;z107Reset(wait);if(!z108MicReady())z107Status('收音未啟動，可手動換句','warn');
+      z117Continuing=!manual&&dir>0&&currentLineIndex>a;z107Reset(wait);if(!z108MicReady())z107Status('收音未啟動，請檢查麥克風','warn');
       z107DrawLine();scrollToAlignTop(currentLineIndex);updateModeButtonsStyle();saveCurrentAppState();
     }
     async function z108RecoverMic(){
@@ -5363,12 +5365,12 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       try{
         const ok=await ensureMicrophoneActive();
         if(token!==z107Generation||currentCoreMode!=='mode3'||!isGuideActive||document.hidden)return;
-        if(ok){z107Reset();z107StartTimer();}else z107Status('收音未啟動，可手動換句','warn');
+        if(ok){z107Reset();z107StartTimer();}else z107Status('收音未啟動，請檢查麥克風','warn');
         z108Debug(true);
       }finally{z107Starting=false;}
     }
     function z107Manual(dir){
-      if(greenRest())return;
+      if(IS_GREEN)return;
       if(currentCoreMode!=='mode3'||of02AwaitingStageConfirmation||isSelectingMarkA||isSelectingMarkB||!parsedTextLines.length)return;
       z108PrepareRange();
       if(!isGuideActive){isGuideActive=true;const [a,b]=z107Bounds();currentLineIndex=Math.max(a,Math.min(b,currentLineIndex));startGuideRunner();updateModeButtonsStyle();}
