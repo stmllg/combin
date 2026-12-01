@@ -1,4 +1,4 @@
-/* COMBIN V02.6.2: first-download error diagnostics; 21 companion cards. COMBIN: public asset cache coordination. No credentials or private ledger data. */
+/* COMBIN V02.8.2 (COMBIN V02.6 compatible): first-download error diagnostics; 21 companion cards. COMBIN: public asset cache coordination. No credentials or private ledger data. */
 (()=>{
 'use strict';
 const base=new URL('./',document.currentScript.src), loc=new URL(location.href), rel=loc.pathname.slice(base.pathname.length), group=rel.startsWith('green/')?'green':rel.startsWith('learn/')?'learn':rel.startsWith('check/')?'check':'root';
@@ -81,16 +81,50 @@ async function pdfState(id,download=false){
  }finally{db.close();}};
  return navigator.locks?.request?navigator.locks.request('combin-public-pdf:'+id+':'+key,task):task();
 }
-async function modelPresent(){try{const root=await navigator.storage.getDirectory();const active=JSON.parse(await (await (await root.getFileHandle('combin-model-active-v1.json')).getFile()).text());const manifest=await jsonCached('speech_models/model-manifest.json');if(!manifest||active.version!==manifest.version||!Array.isArray(manifest.files)||manifest.files.length!==7)return false;const dir=await root.getDirectoryHandle('combin-model-'+manifest.version);for(const f of manifest.files){if((await (await dir.getFileHandle(f.name)).getFile()).size!==f.size)return false;}return true;}catch{return false;}}
-function prepareModel(progress){return new Promise((ok,no)=>{let worker;let timer;const finish=e=>{clearTimeout(timer);worker?.terminate();e?no(e):ok();};try{worker=new Worker(new URL('speech_models/model-loader-worker.js',base));timer=setTimeout(()=>finish(Error('模型下載逾時')),30*60*1000);worker.onerror=e=>finish(Error(e.message||'模型載入失敗'));worker.onmessage=({data})=>{if(data.type==='status')progress(data.text);if(data.type==='error')finish(Error(data.text));if(data.type==='files')finish();};worker.postMessage({type:'prepare'});}catch(e){finish(e);}});}
+// V02.8.2: model readiness means a real recognizer initialization, not a size flag.
+let modelJob=null,modelVerified=false,modelRetryTimer=null,modelRetryCount=0,modelStatusTimer=null;
+function modelNotice(text,kind='working'){
+ if(!document.body)return;const guide=document.getElementById('entry-guide');if(guide&&!guide.hidden&&getComputedStyle(guide).display!=='none')return;
+ let el=document.getElementById('combin-model-status');
+ clearTimeout(modelStatusTimer);
+ if(!text){el?.remove();return;}
+ if(!el){el=document.createElement('div');el.id='combin-model-status';el.setAttribute('role','status');el.style.cssText='position:fixed;top:max(6px,env(safe-area-inset-top));right:8px;z-index:2147482998;max-width:85vw;padding:8px 12px;border-radius:10px;background:#15243a;color:#fff;font:600 clamp(15px,2.6vw,22px)/1.35 system-ui,sans-serif;box-shadow:0 2px 8px #0006;pointer-events:none;overflow-wrap:anywhere';document.body.append(el);}
+ el.textContent=text;el.style.color=kind==='error'?'#ffd59a':kind==='ready'?'#a4efb5':'#fff';
+ if(kind==='ready')modelStatusTimer=setTimeout(()=>el.remove(),2500);
+}
+function probeModel(progress){return new Promise((ok,no)=>{
+ let worker,timer,settled=false;
+ const finish=(e,value)=>{if(settled)return;settled=true;clearTimeout(timer);worker?.terminate();e?no(e):ok(value);};
+ try{worker=new Worker(new URL('check/worker.js',base));timer=setTimeout(()=>finish(Error('語音模型準備逾時')),30*60*1000);
+ worker.onerror=e=>finish(Error(e.message||'語音辨識初始化失敗'));
+ worker.onmessage=({data:m})=>{if(m.type==='status')progress((m.text||'正在準備語音模型').replace(/^下載模型：/,'正在補下載語音模型：')+(Number.isFinite(m.progress)?'（'+Math.round(m.progress*100)+'%）':''));else if(m.type==='storage')progress('模型檔案驗證完成，正在初始化辨識器');else if(m.type==='error')finish(Error(m.text));else if(m.type==='ready')finish(null,m);};
+ worker.postMessage({type:'init'});
+ }catch(e){finish(e);}
+ });}
+function ensureModel(progress=()=>{},force=false){
+ if(modelJob)return modelJob;
+ if(modelVerified&&!force)return Promise.resolve(true);
+ const notify=t=>{progress(t);modelNotice(t);};
+ const task=async()=>{let last;for(let attempt=0;attempt<2;attempt++){
+  try{notify(attempt?'正在重新確認語音模型…':'正在檢查語音模型…');await probeModel(notify);modelVerified=true;modelRetryCount=0;clearTimeout(modelRetryTimer);modelNotice('語音模型已就緒','ready');return true;}
+  catch(e){last=e;modelVerified=false;if(navigator.onLine===false)break;if(attempt===0)await new Promise(ok=>setTimeout(ok,500));}
+ }modelNotice('語音模型尚未就緒：'+(last?.message||last),'error');throw last||Error('模型準備失敗');};
+ modelJob=(navigator.locks?.request?navigator.locks.request('combin-model-probe-v282',task):task()).finally(()=>{modelJob=null;});return modelJob;
+}
+function backgroundModel(){if(!can)return Promise.resolve(false);if(modelVerified)return Promise.resolve(true);if(modelJob)return modelJob.catch(()=>false);return ensureModel().catch(()=>{if(navigator.onLine!==false&&modelRetryCount<2){modelRetryCount++;clearTimeout(modelRetryTimer);modelRetryTimer=setTimeout(backgroundModel,15000*modelRetryCount);}return false;});}
+function modelFailed(reason){modelVerified=false;modelNotice('語音辨識尚未就緒：'+String(reason||'初始化失敗'),'error');}
+function modelReady(){modelVerified=true;modelRetryCount=0;clearTimeout(modelRetryTimer);modelNotice('語音模型已就緒','ready');}
+window.addEventListener('online',()=>{modelRetryCount=0;void waitGuide().then(backgroundModel);});
+window.CombinOffline.waitModelProbe=()=>modelJob?modelJob.catch(()=>false):Promise.resolve();
+window.CombinOffline.modelFailed=modelFailed;window.CombinOffline.modelReady=modelReady;
 function showPanel(){const panel=document.createElement('div');panel.id='combin-first-prepare';panel.style.cssText='position:fixed;inset:0;z-index:2147482999;background:#141d2e;color:#fff;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font-family:system-ui,sans-serif';panel.innerHTML='<div style="width:min(96%,850px);max-height:100%;overflow:auto;text-align:center"><h2 style="color:#efc36e;font-size:clamp(24px,5vw,44px);margin:0 0 12px">首次學習準備</h2><div data-status role="status" style="font-size:clamp(18px,4vw,30px);overflow-wrap:anywhere">正在準備離線學習資源</div><progress style="width:95%;height:24px;margin:16px 0" value="0" max="1"></progress><div style="font-size:clamp(16px,3vw,24px)">下載完成後，即可離線學習。</div><div data-errors hidden style="text-align:left;font-size:clamp(14px,2.5vw,20px);white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto;margin:8px 0;color:#ffd79a"></div><button data-retry hidden style="font-size:22px;margin:12px;padding:10px">重新下載</button><button data-continue hidden style="font-size:22px;margin:12px;padding:10px">先進入程式</button></div>';document.body.append(panel);return panel;}
 function waitGuide(){return new Promise(ok=>{const check=()=>{const blocked=['entry-guide','entry-rotate'].some(id=>{const el=document.getElementById(id);return el&&!el.hidden&&getComputedStyle(el).display!=='none';});if(blocked)return;observer.disconnect();ok();};const observer=new MutationObserver(check);observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','style','class']});check();});}
-let unifiedPromise=null;
-function prepareAll(id){if(!can||!safeName(id))return Promise.resolve(false);if(unifiedPromise)return unifiedPromise;
- unifiedPromise=(async()=>{await waitGuide();if(!await ready)return false;
+const unifiedJobs=new Map();let unifiedTail=Promise.resolve();
+function prepareAll(id){if(!can||!safeName(id))return Promise.resolve(false);if(unifiedJobs.has(id))return unifiedJobs.get(id);
+ const run=async()=>{await waitGuide();if(!await ready)return false;
  const task=async()=>{let files=null;try{files=await plans(id);}catch{};
- if(files){const hits=await Promise.all(files.map(present));if(hits.every(Boolean)&&await pdfState(id).catch(()=>false)&&await modelPresent())return true;}
- if(navigator.onLine===false)return false;
+ if(files){const hits=await Promise.all(files.map(present));if(hits.every(Boolean)&&await pdfState(id).catch(()=>false))return backgroundModel();}
+ if(navigator.onLine===false){backgroundModel();return false;}
  const panel=showPanel(),status=panel.querySelector('[data-status]'),bar=panel.querySelector('progress');const retry=panel.querySelector('[data-retry]'),skip=panel.querySelector('[data-continue]'),details=panel.querySelector('[data-errors]');
  for(;;){const failures=[];retry.hidden=skip.hidden=details.hidden=true;details.textContent="";try{
  const ensure=async path=>{if(!await present(path)){await get(path,{timeout:600000,force:releaseFiles.has(path)});if(!await present(path))throw Error('未取得完整 V02.6 資源：'+path);}};
@@ -98,10 +132,10 @@ function prepareAll(id){if(!can||!safeName(id))return Promise.resolve(false);if(
  files=await plans(id);let i=0;bar.max=files.length+2;bar.value=0;
  for(const path of files){status.textContent='準備資源 '+(i+1)+' / '+files.length;try{await ensure(path);}catch(e){failures.push(path+'：'+(e.message||String(e)));console.warn('[COMBIN V02.6]',path,e);}++i;bar.value=i-failures.length;}
  status.textContent='準備經典 PDF';try{if(!await pdfState(id,true))throw Error('PDF 清單缺少');}catch(e){failures.push('classic/'+id+'_pdf.pdf：'+(e.message||String(e)));console.warn(e);}++i;bar.value=i-failures.length;
- status.textContent='準備語音小模型';try{if(!await modelPresent())await prepareModel(t=>status.textContent=t);if(!await modelPresent())throw Error('模型本機清單或檔案未通過檢查');}catch(e){failures.push('語音小模型：'+(e.message||String(e)));console.warn(e);}++i;bar.value=i-failures.length;
+ status.textContent='準備語音小模型';try{await ensureModel(t=>status.textContent=t,true);}catch(e){failures.push('語音小模型：'+(e.message||String(e)));console.warn(e);}++i;bar.value=i-failures.length;
  if(!failures.length){panel.remove();return true;}throw Error('尚有 '+failures.length+' 項未完成');
- }catch(e){status.textContent='離線準備未完成：'+e.message;details.textContent=failures.length?failures.map((f,i)=>(i+1)+'. '+f).join('\n'):String(e.message||e);details.hidden=false;retry.hidden=skip.hidden=false;const again=await new Promise(ok=>{retry.onclick=()=>ok(true);skip.onclick=()=>ok(false);});if(!again){panel.remove();return false;}}}
+ }catch(e){status.textContent='離線準備未完成：'+e.message;details.textContent=failures.length?failures.map((f,i)=>(i+1)+'. '+f).join('\n'):String(e.message||e);details.hidden=false;retry.hidden=skip.hidden=false;const again=await new Promise(ok=>{retry.onclick=()=>ok(true);skip.onclick=()=>ok(false);});if(!again){panel.remove();backgroundModel();return false;}}}
  };return navigator.locks?.request?navigator.locks.request('combin-first-prepare-v026',task):task();
- })().catch(e=>{console.warn('[COMBIN V02.6]',e);document.getElementById('combin-first-prepare')?.remove();return false;});return unifiedPromise;}
+ };const job=unifiedTail.catch(()=>{}).then(run).catch(e=>{console.warn('[COMBIN V02.8.2]',e);document.getElementById('combin-first-prepare')?.remove();backgroundModel();return false;}).finally(()=>unifiedJobs.delete(id));unifiedJobs.set(id,job);unifiedTail=job;return job;}
 window.CombinOffline.prepareAll=prepareAll;
 })();
