@@ -1131,13 +1131,17 @@
 #standalone-home{background:#DF913C!important;color:#fff!important;border-color:#DF913C!important;max-width:100%;max-height:100%;}
 </style><style id="combin-v287-fixed-practice">.v287-hide-nav{display:none!important;}</style><style id="combin-v288">
 #companionActionsRow{left:0!important;right:0!important;bottom:0!important;gap:clamp(3px,1vw,9px)!important;flex-wrap:nowrap!important;align-items:stretch!important;padding:2px!important;box-sizing:border-box;}
-#companionActionsRow button:not([hidden]){flex:1 1 0!important;min-width:0!important;min-height:clamp(30px,14dvh,64px);padding:3px 2px!important;font-size:clamp(11px,min(3.5dvh,2.7vw),26px)!important;border-radius:10px!important;white-space:normal!important;line-height:1.15!important;}
+#companionActionsRow button:not([hidden]){flex:1 1 0!important;min-width:0!important;min-height:clamp(30px,14dvh,64px);padding:3px 2px!important;font-size:clamp(11px,min(6.1dvh,3.5vw),48px)!important;border-radius:10px!important;white-space:normal!important;line-height:1.15!important;}
 #textContainerLongCard{bottom:17%!important}#cardStage.share-output #textContainerLongCard{bottom:13%!important}
 #textContainer{bottom:17%!important}
 #btn-card-days,#green-prayer{background:#80E64A!important;color:#204518!important;border-color:#58a832!important}
 #companionActionsRow button[onclick="closeCompanionCard()"]{background:#9DD9FF!important;color:#174B70!important;border-color:#65b0e2!important}
 #green-repeat{background:#FFA538!important;color:#663800!important;border-color:#d87c13!important}
 #schedule-toast[data-cycle="1"]{padding:5px 12px;font-size:clamp(16px,5dvh,26px);line-height:1.2;}
+</style><style id="combin-v289-local-ui">
+#companionActionsRow{container-type:inline-size;}
+#companionActionsRow button:not([hidden]){font-size:clamp(11px,min(6.1dvh,3.35cqw),48px)!important;font-weight:700!important;}
+.btn-side-line,.share-ready-v21 button.line-share-v289{background:#06C755!important;color:#fff!important;border-color:#06C755!important;}
 </style></head>
 <body>
 
@@ -3665,13 +3669,13 @@
       const url=URL.createObjectURL(blob),name=`歡喜背書_上下並列_${Date.now()}.jpg`,file=new File([blob],name,{type:'image/jpeg'});
       const overlay=document.createElement('div');overlay.className='share-ready-v21';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-label','陪伴卡分享');
       const image=document.createElement('img');image.src=url;image.alt='已合併的兩張陪伴卡';
-      const hint=document.createElement('p');hint.textContent='圖片已完成，請選擇分享或儲存圖片。';
-      const controls=document.createElement('div'),share=document.createElement('button'),save=document.createElement('a'),close=document.createElement('button');
-      share.textContent='分享至 LINE';save.textContent='儲存圖片';save.href=url;save.download=name;close.textContent='返回';
+      const hint=document.createElement('p');hint.textContent='圖片已完成，請分享至 LINE。';
+      const controls=document.createElement('div'),share=document.createElement('button'),close=document.createElement('button');
+      share.textContent='分享至 LINE';share.className='line-share-v289';close.textContent='返回';
       let canShare=false;try{canShare=!!navigator.share&&!!navigator.canShare&&navigator.canShare({files:[file]});}catch(e){}
-      share.hidden=!canShare;share.onclick=async()=>{try{await navigator.share({files:[file]});}catch(e){if(e.name!=='AbortError')hint.textContent='分享未完成，請按儲存圖片，再由 LINE 選取。';}};
-      save.onclick=()=>{hint.textContent='若未自動下載，可長按上方圖片儲存。';};close.onclick=()=>{overlay.remove();URL.revokeObjectURL(url);};
-      controls.append(share,save,close);overlay.append(image,hint,controls);(document.fullscreenElement||document.webkitFullscreenElement||document.body).append(overlay);
+      share.disabled=!canShare;if(!canShare)hint.textContent='此瀏覽器不支援圖片分享，請使用支援分享的手機瀏覽器。';share.onclick=async()=>{try{await navigator.share({files:[file]});}catch(e){if(e.name!=='AbortError')hint.textContent='分享未完成，請再試一次。';}};
+      close.onclick=()=>{overlay.remove();URL.revokeObjectURL(url);};
+      controls.append(share,close);overlay.append(image,hint,controls);(document.fullscreenElement||document.webkitFullscreenElement||document.body).append(overlay);
     }
     async function shareScreenshotToLine() {
       if (shareImageBusy) return;
@@ -4861,7 +4865,9 @@ async function ofSaveProfileLocked() {
   }catch(e){ofSetText('of-profile-hint','帳號連線或保存未完成，請稍後再試');}
   finally{ofSetBusy(false);}
 }
+let of289ResultSerial=0;
 function ofShowResult(kind,opts={}) {
+  ++of289ResultSerial;
   const s=ofRead(), success=kind==='success';
   ofEl('of-success-header').hidden=!success;ofEl('of-result-simple').hidden=success;ofEl('of-result-grid').hidden=!success;
   ofSetText('of-result-status','');ofEl('btn-rejoice-close').textContent=success?'返回首頁':'返回';CombinOfferingUI.result(success);
@@ -4909,11 +4915,12 @@ async function ofConfirmLocked() {
   if(offeringBusy)return;
   ofSetBusy(true);let attempt,ackSaved=false;
   try {
+    if(ofPending()<=0){ofSetText('of-entry-hint','目前尚無待供養福慧幣，請繼續精進。');ofSetBusy(false);return;}
     await splitPrepare(ofRequest);
     attempt=await ofStateLock(()=>{
       let s=ofRead();if(!s.profile)return {kind:'profile'};
       s=ofMergeJournal(s);if(s.frozen.some(splitMixed))throw Error("舊混合供養批次尚待管理者查核，請勿清除網站資料。");const n=ofTotal(s.pending.filter(splitOwn))+s.frozen.filter(splitBatchOwn).reduce((a,b)=>a+ofTotal(b.rows),0),session=Number(s.session[ofSessionKey(OFFERING_SCOPE)]||0),target=ofTarget(s);
-      if(!n&&!s.profile.demo)return{kind:'empty'};if(n<target&&!s.profile.demo&&!s.frozen.some(splitBatchOwn))return{kind:'below'};
+      if(!n)return{kind:'empty'};if(n<target&&!s.profile.demo&&!s.frozen.some(splitBatchOwn))return{kind:'below'};
       const batches=splitFreeze(s);
       // 若另一頁剛好新增逐次日誌，會保留至下一次，不會被這次確認清除。
       if(!batches.length&&!s.profile.demo)return{kind:'below'};
@@ -4922,7 +4929,7 @@ async function ofConfirmLocked() {
   }catch(e){ofSetText('of-entry-hint',e.message||'未能完成本次供養；請勿清除網站資料');ofSetBusy(false);return;}
   try{
     if(attempt.kind==='profile'){ofSetBusy(false);ofShowProfile('register');return;}
-    if(attempt.kind==='empty'||attempt.kind==='below'){ofShowResult(attempt.kind);return;}
+    if(attempt.kind==='empty'){ofSetText('of-entry-hint','目前尚無待供養福慧幣，請繼續精進。');return;}if(attempt.kind==='below'){ofShowResult('below');return;}
     const {profile,ids,batches,session}=attempt;
     const data=await ofRequest({action:'offer',id:profile.id,secret:profile.secret,batches,offerSource:SPLIT_KIND});
     if(!data.success||!data.profile||!Array.isArray(data.accepted)){
@@ -4935,9 +4942,22 @@ async function ofConfirmLocked() {
     if(data.status==='below'){ofShowResult('below');return;}
     if(data.status!=='ok'||accepted.size!==ids.length)throw new Error('unconfirmed');
     // Acknowledged ledger is already saved; a ranking failure must never resubmit coins.
-    if(!Array.isArray(data.ranking?.globalTotalTop3)&&data.profile.programOfferingCounts){try{const rank=await ofRequest({action:'rank',id:profile.id,secret:profile.secret});if(rank.success&&rank.ranking)data.ranking=rank.ranking;}catch{}}
     ofShowResult('success',{creditedCoins:data.creditedCoins,previouslyAccepted:data.previouslyAccepted,personal:data.personal,ranking:data.ranking,demoView:data.demoView===true});
     try{triggerOfferingCoinRain(ofEl('of-rain'));}catch(e){}
+    // V02.8.9: only the read-only fallback query runs after showing the acknowledged result.
+    if(!Array.isArray(data.ranking?.globalTotalTop3)&&data.profile.programOfferingCounts){
+      const serial=of289ResultSerial;
+      void (async()=>{try{
+        const rank=await ofRequest({action:'rank',id:profile.id,secret:profile.secret});
+        if(serial!==of289ResultSerial||leaderboardOverlay.style.display==='none'||ofRead().profile?.id!==profile.id||!rank.success||!rank.ranking)return;
+        const g=rank.ranking;
+        ofRenderRanks(g.scope==='classic'?g.todayTop3:[],'today-rank-list');
+        ofRenderRanks(g.globalTotalTop3||(g.scope==='global'?g.totalTop3:[]),'total-rank-list');
+        ofSetText('of-result-status',data.demoView?'推廣示範・查看':data.previouslyAccepted?'已確認先前批次；上方為本次新增入帳':Array.isArray(g.globalTotalTop3)?'':'全球排行榜暫時無法取得');
+        ofEl('of-result-status').title=g.updated?'排行榜更新：'+new Date(g.updated).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'';
+      }catch(e){console.warn('排行榜補查未完成',e);}})();
+    }
+
   }catch(e){
     if(ackSaved){ofSetText('of-entry-hint','供養資料已確認，顯示暫時無法完成');}
     else{try{ofShowResult('failure');}catch(err){ofSetText('of-entry-hint','無法確認手機儲存，請勿清除網站資料');}}
