@@ -1,4 +1,4 @@
-/* COMBIN V02.8.4 — shared offering presentation and first-use gate. */
+/* COMBIN V02.8.5 — shared offering presentation and first-use gate. */
 (function(){'use strict';
 const $=id=>document.getElementById(id),check=!!$('co-dialog');
 const style=document.createElement('style');style.textContent=`
@@ -49,6 +49,26 @@ const style=document.createElement('style');style.textContent=`
 #co-account-card,#of-account-card{width:100%!important;background:#355d46!important;color:white!important;font-weight:800!important;order:-1;}
 #c84-welcome{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));box-sizing:border-box;background:#f3f0e4;color:#345740;overflow:auto;font:700 var(--welcome-size,18px)/1.25 system-ui,"Microsoft JhengHei",sans-serif;}
 #c84-welcome::backdrop{background:#f3f0e4;}#c84-welcome .c84-welcome-inner{display:flex;flex-direction:column;gap:.35em;min-height:100%;}#c84-welcome h1{font-size:1.3em;line-height:1.15;margin:0;text-align:center;color:#80632c;}#c84-welcome p{font-size:1em;margin:0;padding:.26em 0;border-bottom:1px solid #d4ccb2;}#c84-welcome article{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;border:1px solid #cdbd98;border-radius:10px;padding:.3em .5em;background:#fffdf6;}#c84-welcome button{font-family:inherit;font-weight:800;font-size:1.05em;line-height:1.1;min-height:0;padding:.4em;border-radius:8px;white-space:normal;}#c84-welcome .c84-save{width:100%;}#c84-welcome [role=status]{font-size:.85em;color:#9b382a;}#c84-welcome [role=status]:empty{display:none;}
+
+/* V02.8.5: natural-height rows; never shrink a text box below its contents. */
+:is(#offering-modal-overlay,#co-dialog) .c84-entry:not([hidden]){display:flex!important;flex:1 0 auto!important;min-height:min-content!important;justify-content:flex-start!important;gap:.16em!important;align-items:stretch!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry>*{position:static!important;float:none!important;transform:none!important;flex:0 0 auto!important;min-width:0!important;max-width:100%!important;margin:0!important;box-sizing:border-box!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry .c84-count{flex:1 0 auto!important;min-height:min-content!important;max-height:none!important;display:flex!important;flex-direction:column!important;gap:.12em!important;padding:.16em!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-count>*{position:static!important;transform:none!important;flex:0 0 auto!important;max-width:100%!important;min-height:min-content!important;margin:0!important;line-height:1.32!important;overflow-wrap:anywhere!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-count section{display:flex!important;flex-direction:column!important;align-items:center!important;gap:.12em!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-count strong,:is(#offering-modal-overlay,#co-dialog) .c84-count b{font-size:1.95em!important;line-height:1.32!important;display:block!important;position:static!important;margin:0!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry .c84-entry-title,:is(#offering-modal-overlay,#co-dialog) .c84-entry .c84-entry-title strong{font-size:1.08em!important;line-height:1.32!important;white-space:normal!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry .c84-user{justify-content:center!important;min-height:min-content!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry button{font-size:1em!important;line-height:1.15!important;padding:.24em .35em!important;min-height:0!important;height:auto!important;max-height:none!important;white-space:normal!important;overflow-wrap:anywhere!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry .c84-actions{gap:.28em!important;flex:0 0 auto!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry [hidden]{display:none!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry [role=status]:empty{display:none!important;}
+#co-dialog #co-entry .c84-count section{padding:0!important;border:0!important;}
+#co-dialog #co-entry #co-identity{margin:0!important;}
+#co-dialog #co-entry .c84-actions button{margin:0!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry-title strong{font-size:1em!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry .c84-count .c84-threshold{font-size:.85em!important;line-height:1.32!important;}
+#co-dialog #co-message{font-size:var(--entry-size,16px)!important;line-height:1.15!important;flex:0 0 auto!important;margin:0!important;}
 `;document.head.append(style);
 const add=(n,c)=>n?.classList.add(...c.split(' '));
 let entry,head,grid,foot,header,entryHost,threshold,home,dialog;
@@ -68,7 +88,7 @@ function init(){
  const mo=new MutationObserver(schedule);for(const n of [entry,entryHost,head,grid,foot,check?$('co-message'):$('leaderboard-modal-overlay')])if(n)mo.observe(n,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','class','open']});
  // Visibility changes use inline display; watch only actual modal roots to avoid fit feedback loops.
  if(!check)for(const n of [$('offering-modal-overlay'),$('leaderboard-modal-overlay')])mo.observe(n,{attributes:true,attributeFilter:['style']});
- window.addEventListener('resize',schedule);document.addEventListener('fullscreenchange',schedule);document.fonts?.ready.then(schedule);schedule();
+ window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);document.addEventListener('fullscreenchange',schedule);if(window.ResizeObserver)new ResizeObserver(schedule).observe(entryHost);document.fonts?.ready.then(schedule);schedule();
 }
 function visible(n){return n&&n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0;}
 function maxFit(n,varName,lo,hi,test){if(!visible(n))return;let a=lo,b=hi;for(let k=0;k<12;k++){const m=(a+b)/2;n.style.setProperty(varName,m+'px');if(test())a=m;else b=m;}n.style.setProperty(varName,Math.floor(a*10)/10+'px');}
@@ -76,7 +96,12 @@ function fit(){
  if(visible(entry)&&visible(entryHost)){
   const h=entryHost.clientHeight,w=entryHost.clientWidth;
   // Actual intrinsic overflow determines the maximum size, not a device-specific constant.
-  maxFit(entryHost,'--entry-size',9,Math.max(10,Math.min(h,w)/2),()=>entryHost.scrollHeight<=entryHost.clientHeight+2&&entry.scrollHeight<=entry.clientHeight+2&&entry.scrollWidth<=entry.clientWidth+2&&[...entry.querySelectorAll('button:not([hidden]),strong')].every(e=>!visible(e)||e.scrollWidth<=e.clientWidth+2));
+  maxFit(entryHost,'--entry-size',6,Math.max(7,Math.min(h,w)/2),()=>{
+   if(entryHost.scrollHeight>entryHost.clientHeight+1||entryHost.scrollWidth>entryHost.clientWidth+1)return false;
+   const bounds=entryHost.getBoundingClientRect();const rows=[...entry.children].filter(visible);let previous=null;
+   for(const e of rows){const r=e.getBoundingClientRect();if(previous&&r.top<previous.bottom-1)return false;if(r.bottom>bounds.bottom+1||r.top<bounds.top-1||r.left<bounds.left-1||r.right>bounds.right+1)return false;previous=r;}
+   return [...entry.querySelectorAll('button,strong,b,.c84-count,section,.c84-user,.c84-actions,.c84-threshold')].filter(visible).every(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1);
+  });
  }
  if(visible(head))maxFit(head,'--header-size',5,Math.max(6,Math.min(innerHeight*.16,innerWidth)),()=>head.scrollWidth<=head.clientWidth+1&&[...head.children].every(e=>e.getBoundingClientRect().right<=head.getBoundingClientRect().right+1));
  if(visible(grid)){
@@ -104,4 +129,14 @@ function gate(fn){if(gatePromise)return gatePromise;launch=fn;gatePromise=new Pr
 async function complete(){if(!active)return;try{await CombinAccount.flushBackup();if(!CombinAccount.profile()||CombinAccount.hasConflict())throw Error('帳號尚未確認');active=false;if(dialog?.open)dialog.close();resolveGate(true);}catch(e){welcome();dialog.querySelector('[role=status]').textContent=e.message;}}
 async function back(){try{if(CombinAccount.profile()&&!CombinAccount.hasConflict()){await complete();return;}}catch{}welcome();}
 window.CombinOfferingUI={gate,complete,back,pending:()=>active,result};init();
+})();
+
+/* V02.8.6: shared semantic button palette. No layout or account changes. */
+(function(){'use strict';
+const palette={home:['#DF913C','#ffffff'],offering:['#FFD633','#62491D'],confirm:['#397B48','#ffffff'],back:['#FFFFFF','#345740']};
+const original=new WeakMap();
+function kind(b){const t=(b.textContent||'').replace(/\s+/g,'').trim();if(t==='返回首頁')return 'home';if(/^(背書供養|圓滿供養|福慧幣供養)$/.test(t))return 'offering';if(/^(確定|確認)(?!.*取消)/.test(t))return 'confirm';if(/^(返回|取消|取消[／/]返回|返回[／/]取消)$/.test(t))return 'back';return null;}
+function apply(b){const k=kind(b);const props=['background','color','text-shadow'];if(!k){if(original.has(b)){for(const [p,v,q] of original.get(b)){if(v)b.style.setProperty(p,v,q);else b.style.removeProperty(p);}original.delete(b);}return;}if(!original.has(b))original.set(b,props.map(p=>[p,b.style.getPropertyValue(p),b.style.getPropertyPriority(p)]));const [bg,fg]=palette[k];b.style.setProperty('background',bg,'important');b.style.setProperty('color',fg,'important');b.style.setProperty('text-shadow','none','important');}
+let queued=false;function update(){queued=false;document.querySelectorAll('button').forEach(apply);}function schedule(){if(!queued){queued=true;requestAnimationFrame(update);}}
+new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,characterData:true});update();
 })();

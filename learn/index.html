@@ -37,7 +37,7 @@
   </script>
 
   <script src="../shared-offline-client.js"></script>
-  <script src="../shared-account.js?v=02084"></script><script src="../shared-offering-ui.js?v=02084" defer></script>
+  <script src="../shared-account.js?v=02084"></script><script src="../shared-offering-ui.js?v=02086" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
@@ -1123,11 +1123,19 @@
 #leaderboard-modal-overlay .of-rank-count{max-width:65%;overflow:hidden;text-overflow:ellipsis}
 @media(orientation:portrait){#leaderboard-modal-overlay .of-rank-name,#leaderboard-modal-overlay .of-rank-count{font-size:clamp(18px,5vw,30px)!important}}
 .share-ready-v21{position:fixed;inset:0;z-index:2147483647;background:#102319eF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;color:white;box-sizing:border-box}.share-ready-v21 img{max-width:95%;max-height:70dvh;object-fit:contain;min-height:0}.share-ready-v21 div{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.share-ready-v21 button,.share-ready-v21 a{font:bold clamp(15px,4dvh,24px) system-ui,sans-serif;background:#f5e8c9;color:#17432e;border:0;border-radius:8px;padding:9px 16px;text-decoration:none}.share-ready-v21 p{margin:0;text-align:center;font-size:clamp(13px,3.5dvh,20px)}
-</style><style>@media(max-width:760px){#companionActionsRow{gap:4px;flex-wrap:wrap}#companionActionsRow button{min-width:0;padding:6px 9px}}</style></head>
+</style><style>@media(max-width:760px){#companionActionsRow{gap:4px;flex-wrap:wrap}#companionActionsRow button{min-width:0;padding:6px 9px}}</style><style id="combin-v286-video-layout">
+#standalone-video-overlay{display:none;box-sizing:border-box;gap:0;align-items:stretch;justify-content:center;}
+#standalone-video-overlay .standalone-left{width:calc(68px + env(safe-area-inset-left,0px));padding-left:env(safe-area-inset-left,4px);padding-right:4px;}
+#standalone-video-overlay .standalone-right{width:calc(68px + env(safe-area-inset-right,0px));padding-right:env(safe-area-inset-right,0px);padding-left:4px;}
+#standalone-video-overlay #standalone-video{flex:1 1 0;min-width:0;width:0;height:100%;object-fit:contain;box-sizing:border-box;border-left:2px solid #1E293B;border-right:2px solid #1E293B;}
+#standalone-home{background:#DF913C!important;color:#fff!important;border-color:#DF913C!important;max-width:100%;max-height:100%;}
+</style></head>
 <body>
 
   <div id="standalone-video-overlay">
+    <div class="side-wing standalone-left"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"><button type="button" class="square-btn" id="standalone-home">返回<br>首頁</button></div></div>
     <video id="standalone-video" playsinline webkit-playsinline x5-playsinline preload="auto"></video>
+    <div class="side-wing standalone-right" aria-hidden="true"></div>
   </div>
 
   <div id="companion-overlay">
@@ -1878,6 +1886,16 @@
         }
       }
     }, { passive: true });
+
+    document.getElementById('standalone-home').addEventListener('click', () => {
+      standaloneVideo.onended = null;
+      standaloneVideo.onerror = null;
+      standaloneVideo.pause();
+      standaloneVideo.removeAttribute('src');
+      standaloneVideo.load();
+      standaloneOverlay.style.display = 'none';
+      handleReturnToCompanionCard();
+    });
 
     standaloneOverlay.addEventListener('touchstart', (e) => {
       if (e.touches.length === 1) {

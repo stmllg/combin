@@ -45,7 +45,7 @@
   </script>
 
   <script src="../shared-offline-client.js"></script>
-  <script src="../shared-account.js?v=02084"></script><script src="../shared-offering-ui.js?v=02084" defer></script>
+  <script src="../shared-account.js?v=02084"></script><script src="../shared-offering-ui.js?v=02086" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
@@ -1190,7 +1190,13 @@
 #entry-guide #guide-install-steps{display:flex;flex-direction:column;flex:1;justify-content:space-around;min-width:0;}
 #entry-guide article.guide-measuring #guide-install-steps{flex:none;justify-content:flex-start;}
 </style>
-</head>
+<style id="combin-v286-video-layout">
+#standalone-video-overlay{display:none;box-sizing:border-box;gap:0;align-items:stretch;justify-content:center;}
+#standalone-video-overlay .standalone-left{width:calc(68px + env(safe-area-inset-left,0px));padding-left:env(safe-area-inset-left,4px);padding-right:4px;}
+#standalone-video-overlay .standalone-right{width:calc(68px + env(safe-area-inset-right,0px));padding-right:env(safe-area-inset-right,0px);padding-left:4px;}
+#standalone-video-overlay #standalone-video{flex:1 1 0;min-width:0;width:0;height:100%;object-fit:contain;box-sizing:border-box;border-left:2px solid #1E293B;border-right:2px solid #1E293B;}
+#standalone-home{background:#DF913C!important;color:#fff!important;border-color:#DF913C!important;max-width:100%;max-height:100%;}
+</style></head>
 <body>
 <section id="entry-guide" hidden aria-label="手機開啟說明"><article><div class="guide-page" data-page="1"><h2>LINE 內建瀏覽器</h2><p class="guide-reminder"><strong>已有向日葵 APP <img class="guide-inline-app" src="../icon-180.png" alt="向日葵 APP 圖示"></strong>，不用再安裝，請到主螢幕按向日葵開始背書。</p><p class="guide-first-use">第一次使用：請依下列安裝。</p><div class="guide-row"><p>請按手機最右下角白底的三點</p><svg class="guide-symbol guide-dots" viewBox="0 0 30 44" aria-label="直式三點"><rect width="30" height="44" rx="5" fill="white"/><circle cx="15" cy="10" r="4.8" fill="black"/><circle cx="15" cy="22" r="4.8" fill="black"/><circle cx="15" cy="34" r="4.8" fill="black"/></svg></div><h2>蘋果手機</h2><p>選擇「<strong>在瀏覽器開啟</strong>」。</p><hr><h2>其他牌手機</h2><p>選擇「<strong>以預設瀏覽器開啟</strong>」。</p></div><div class="guide-page" data-page="2" hidden><p class="guide-reminder"><strong>已有向日葵 APP <button id="entry-guide-close" class="guide-inline-close" type="button" aria-label="關閉設定說明，進入程式" title="關閉設定說明"><img class="guide-inline-app" src="../icon-180.png" alt="向日葵 APP 圖示"></button></strong>，不用再安裝，請到主螢幕按向日葵開始背書。</p><p class="guide-first-use">第一次使用：請依下列安裝。</p><div id="guide-install-steps"><h2>蘋果手機</h2><div class="guide-row"><svg class="guide-symbol guide-share" viewBox="0 0 48 54" aria-label="分享圖示"><path d="M14 21 H6 V49 H42 V21 H34 M24 34 V4 M12 16 L24 4 L36 16" stroke="white" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><p>點選分享圖示，向上滑找到「<strong>加入主螢幕</strong>」。</p></div><hr><h2>其他牌手機</h2><div class="guide-row"><svg class="guide-symbol guide-dots" viewBox="0 0 30 44" aria-label="直式三點"><rect width="30" height="44" rx="5" fill="white"/><circle cx="15" cy="10" r="4.8" fill="black"/><circle cx="15" cy="22" r="4.8" fill="black"/><circle cx="15" cy="34" r="4.8" fill="black"/></svg><p>再按右下角三點，看見「<strong>新增頁面至</strong>」，再選「主螢幕」。</p></div></div></div></article></section><section id="entry-rotate" hidden aria-label="手機橫放提醒"><div class="phone-shape" aria-hidden="true"></div><h1>請將手機橫放</h1><p>靜心進入經文天地 ｜ 以獲最佳誦讀視野</p></section>
 <script>
@@ -1273,7 +1279,9 @@ layout();
 
 
   <div id="standalone-video-overlay">
+    <div class="side-wing standalone-left"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"><button type="button" class="square-btn" id="standalone-home">返回<br>首頁</button></div></div>
     <video id="standalone-video" playsinline webkit-playsinline x5-playsinline preload="auto"></video>
+    <div class="side-wing standalone-right" aria-hidden="true"></div>
   </div>
 
   <div id="companion-overlay">
@@ -2027,6 +2035,16 @@ layout();
         }
       }
     }, { passive: true });
+
+    document.getElementById('standalone-home').addEventListener('click', () => {
+      standaloneVideo.onended = null;
+      standaloneVideo.onerror = null;
+      standaloneVideo.pause();
+      standaloneVideo.removeAttribute('src');
+      standaloneVideo.load();
+      standaloneOverlay.style.display = 'none';
+      handleReturnToCompanionCard();
+    });
 
     standaloneOverlay.addEventListener('touchstart', (e) => {
       if (e.touches.length === 1) {
