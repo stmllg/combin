@@ -4712,7 +4712,8 @@ function splitBatchOwn(b){return b.rows.length>0&&b.rows.every(splitOwn);}
 function ofPendingAll(s=ofRead()){return ofTotal(s.pending)+s.frozen.reduce((a,b)=>a+ofTotal(b.rows),0)+ofTotal(ofJournal(s).map(x=>x.row));}
 function ofPending(s=ofRead()){return ofTotal(s.pending.filter(splitOwn))+s.frozen.reduce((a,b)=>a+ofTotal(b.rows.filter(splitOwn)),0)+ofTotal(ofJournal(s).map(x=>x.row).filter(splitOwn));}
 function splitFreeze(s){const rows=s.pending.filter(splitOwn);if(rows.length){s.frozen.push({id:ofRandom(16),rows});s.pending=s.pending.filter(r=>!splitOwn(r));ofWrite(s);}return s.frozen.filter(splitBatchOwn);}
-async function splitPrepare(send){
+function splitPrepare(send){return ofDiag291.run("供養前帳號準備",()=>splitPrepare291Original(send));}
+async function splitPrepare291Original(send){
   // 登入查詢不入帳。舊後端不支援時停止供養，保留所有本機幣。
   return await ofStateLock(async()=>{let s=ofRead();if(!s.profile)return null;
     const mixed=s.frozen.filter(splitMixed),p=s.profile;
@@ -4727,7 +4728,8 @@ async function splitPrepare(send){
     s.frozen=next;s.profile={...d.profile,secret:p.secret};ofWrite(s);return s;
   });
 }
-function ofStateLock(fn){return CombinAccount.stateLock(fn);}
+function ofStateLock(fn){return ofDiag291.run("本機資料鎖與處理（可能含連線）",()=>ofStateLock291Original(fn));}
+function ofStateLock291Original(fn){return CombinAccount.stateLock(fn);}
 function ofMergeJournal(s){
   joy109RecoverCredit();
   const rows=ofJournal(s);
@@ -4761,13 +4763,32 @@ function calculateSentenceCount() {
   const end = (markB_Index !== -1) ? markB_Index : (parsedTextLines.length - 1);
   return Math.max(1, Math.abs(end - start) + 1);
 }
-async function ofRequest(payload) {
+
+// V02.8.9.1 diagnostic only: no credentials, payloads or response bodies recorded.
+const ofDiag291=(()=>{
+ let active=null; const history=[];
+ const clock=()=>performance.now();
+ const stamp=(r,label,t,extra={})=>{if(!r)return;try{r.events.push({stage:label,at_ms:Math.round(clock()-r.start),...(t===undefined?{}:{duration_ms:Math.round(clock()-t)}),...extra});}catch(_){} };
+ function begin(){const r={started_at:new Date().toISOString(),start:clock(),events:[]};history.push(r);if(history.length>10)history.shift();active=r;stamp(r,'確認供養按鍵');return r;}
+ function finish(r){stamp(r,'主流程結束',r.start);if(active===r)active=null;install();}
+ function run(label,fn){const r=active,t=clock();if(!r)return fn();stamp(r,label+' 開始');let p;try{p=fn();}catch(e){stamp(r,label+' 異常',t);throw e;}return Promise.resolve(p).then(v=>{stamp(r,label+' 結束',t);return v;},e=>{stamp(r,label+' 異常',t);throw e;});}
+ function request(payload,fn){const r=active,t=clock();const a=['login','offer','rank'].includes(payload.action)?payload.action:'other';if(!r)return fn(null);const label='網路 '+a;stamp(r,label+' 開始');const ctx={mark:(s,extra)=>stamp(r,label+' '+s,t,extra)};return fn(ctx).then(v=>{ctx.mark('完成',{success:v?.success===true,has_ranking:!!v?.ranking});return v;},e=>{ctx.mark('異常',{aborted:e?.name==='AbortError'});throw e;});}
+ function display(kind,fn){const r=active,t=clock();stamp(r,'結果畫面開始',undefined,{kind});try{return fn();}finally{stamp(r,'結果 DOM 完成',t);if(r)requestAnimationFrame(()=>requestAnimationFrame(()=>stamp(r,'結果畫面繪製機會',t)));install();}}
+ function report(){return JSON.stringify({version:'V02.8.9.1',program:'learn',unit:'ms',sessions:history.map(({start,...r})=>r)},null,2);}
+ function show(){const d=document.createElement('dialog');d.style.cssText='width:min(90vw,720px);max-height:85vh;padding:16px;background:white;color:#173c28;border:2px solid #397b48;border-radius:12px;z-index:2147483647';const title=document.createElement('h2');title.textContent='供養耗時檢測報告';const ta=document.createElement('textarea');ta.readOnly=true;ta.value=report();ta.style.cssText='display:block;width:100%;height:40vh;font-size:16px;box-sizing:border-box';const info=document.createElement('p');info.textContent='可下載 TXT 或複製內容交給檢查人員。';const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='font-size:20px;padding:10px;margin:4px';b.onclick=fn;return b;};d.append(title,info,ta,btn('下載檢測 TXT',()=>{const u=URL.createObjectURL(new Blob([report()],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='COMBIN_供養檢測_learn_'+Date.now()+'.txt';d.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}),btn('複製報告',async()=>{try{await navigator.clipboard.writeText(report());info.textContent='已複製';}catch(_){ta.focus();ta.select();info.textContent='請長按選取文字後複製';}}),btn('關閉',()=>d.close()));d.addEventListener('close',()=>d.remove());(document.fullscreenElement||document.body).append(d);d.showModal();}
+ function install(){try{for(const id of ["btn-confirm-offering","btn-rejoice-close"]){const target=document.getElementById(id);if(!target||!target.parentElement||target.parentElement.querySelector('[data-ofdiag291]'))continue;const b=document.createElement('button');b.type='button';b.dataset.ofdiag291='1';b.textContent='匯出耗時檢測';b.style.cssText='background:#d9ecff;color:#174b70;border:1px solid #174b70;border-radius:8px;padding:6px 10px;font-size:clamp(14px,3vh,20px);font-weight:bold';b.onclick=show;target.parentElement.append(b);}}catch(_){} }
+ return {begin,finish,run,request,display,install};
+})();
+
+function ofRequest(payload){return ofDiag291.request(payload,ctx=>ofRequest291Original(payload,ctx));}
+async function ofRequest291Original(payload,diagCtx) {
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),22000);
   try {
     const res=await fetch(APPS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...payload,scope:OFFERING_SCOPE}),credentials:'omit',redirect:'follow',signal:controller.signal,cache:'no-store'});
+    diagCtx?.mark('收到 HTTP 回應',{http_status:res.status});
     if(!res.ok) throw new Error('network');
-    const data=await res.json();
+    const data=await res.json();diagCtx?.mark('JSON 讀取完成');
     if(!data || data.api!=='formal-offering-v1') throw new Error('protocol');
     return data;
   } finally {clearTimeout(timer);}
@@ -4866,7 +4887,8 @@ async function ofSaveProfileLocked() {
   finally{ofSetBusy(false);}
 }
 let of289ResultSerial=0;
-function ofShowResult(kind,opts={}) {
+function ofShowResult(kind,...args){return ofDiag291.display(kind,()=>ofShowResult291Original(kind,...args));}
+function ofShowResult291Original(kind,opts={}) {
   ++of289ResultSerial;
   const s=ofRead(), success=kind==='success';
   ofEl('of-success-header').hidden=!success;ofEl('of-result-simple').hidden=success;ofEl('of-result-grid').hidden=!success;
@@ -4910,7 +4932,7 @@ function renderOfferingAchievements(node,total){
 function ofRenderRanks(list,container='today-rank-list'){
   const wrap=ofEl(container);wrap.replaceChildren();for(let i=0;i<5;i++){const item=list?.[i],row=document.createElement('div');row.className='of-rank-item';const name=document.createElement('strong');name.className='of-rank-name';name.textContent=(i+1)+'. '+(item?.nickname||'—');name.title=item?[item.nickname,item.className].filter(Boolean).join('・'):'';const count=document.createElement('b');count.className='of-rank-count';count.textContent=item?ofFmt(item.coins):'—';row.append(name,count);wrap.append(row);}
 }
-function ofConfirm(){if(offeringBusy)return;return CombinAccount.actionLock(ofConfirmLocked).catch(e=>ofSetText('of-entry-hint',e.message||'供養處理失敗'));}
+function ofConfirm(){if(offeringBusy)return;const diagRun=ofDiag291.begin();return ofDiag291.run("供養主流程（含操作鎖）",()=>CombinAccount.actionLock(()=>ofDiag291.run("取得操作鎖後",ofConfirmLocked))).finally(()=>ofDiag291.finish(diagRun)).catch(e=>ofSetText('of-entry-hint',e.message||'供養處理失敗'));}
 async function ofConfirmLocked() {
   if(offeringBusy)return;
   ofSetBusy(true);let attempt,ackSaved=false;
