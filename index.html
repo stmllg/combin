@@ -138,6 +138,17 @@ const classic=params.get('classic');
 const target=new URLSearchParams({classic:/^[a-zA-Z0-9_-]+$/.test(classic||'')?classic:'xiu_xin'});
 for(const key of ['g','group','s','start'])if(params.has(key))target.set(key,params.get(key));
 document.getElementById('learn').href='learn/index.html?'+target.toString();
+// V02.8.8: request microphone from the launch gesture; stop the test stream before navigation.
+let v288Launching=false;
+for(const id of ['learn','check'])document.getElementById(id).addEventListener('click',async e=>{
+ if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(v288Launching)return;v288Launching=true;
+ const url=new URL(e.currentTarget.href,location.href);url.searchParams.set('full','1');
+ try{if(navigator.mediaDevices?.getUserMedia){const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(t=>t.stop());}}catch(err){}
+ // Native fullscreen may be denied after the permission prompt or reset by navigation.
+ try{const root=document.documentElement;const f=root.requestFullscreen||root.webkitRequestFullscreen;if(f&&!document.fullscreenElement&&!document.webkitFullscreenElement)Promise.resolve(f.call(root)).catch(()=>{});}catch(err){}
+ location.href=url.href;
+});
+
 /* COMBIN V02.6 / V02.8.4: selected application prepares all resources after shared account onboarding. */
 // 日後在此填入兩個教學網址。
 const tutorialLinks={software:''};document.getElementById('phone').onclick=openSetup;

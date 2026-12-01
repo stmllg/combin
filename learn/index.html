@@ -1129,7 +1129,16 @@
 #standalone-video-overlay .standalone-right{width:calc(68px + env(safe-area-inset-right,0px));padding-right:env(safe-area-inset-right,0px);padding-left:4px;}
 #standalone-video-overlay #standalone-video{flex:1 1 0;min-width:0;width:0;height:100%;object-fit:contain;box-sizing:border-box;border-left:2px solid #1E293B;border-right:2px solid #1E293B;}
 #standalone-home{background:#DF913C!important;color:#fff!important;border-color:#DF913C!important;max-width:100%;max-height:100%;}
-</style><style id="combin-v287-fixed-practice">.v287-hide-nav{display:none!important;}</style></head>
+</style><style id="combin-v287-fixed-practice">.v287-hide-nav{display:none!important;}</style><style id="combin-v288">
+#companionActionsRow{left:0!important;right:0!important;bottom:0!important;gap:clamp(3px,1vw,9px)!important;flex-wrap:nowrap!important;align-items:stretch!important;padding:2px!important;box-sizing:border-box;}
+#companionActionsRow button:not([hidden]){flex:1 1 0!important;min-width:0!important;min-height:clamp(30px,14dvh,64px);padding:3px 2px!important;font-size:clamp(11px,min(3.5dvh,2.7vw),26px)!important;border-radius:10px!important;white-space:normal!important;line-height:1.15!important;}
+#textContainerLongCard{bottom:17%!important}#cardStage.share-output #textContainerLongCard{bottom:13%!important}
+#textContainer{bottom:17%!important}
+#btn-card-days,#green-prayer{background:#80E64A!important;color:#204518!important;border-color:#58a832!important}
+#companionActionsRow button[onclick="closeCompanionCard()"]{background:#9DD9FF!important;color:#174B70!important;border-color:#65b0e2!important}
+#green-repeat{background:#FFA538!important;color:#663800!important;border-color:#d87c13!important}
+#schedule-toast[data-cycle="1"]{padding:5px 12px;font-size:clamp(16px,5dvh,26px);line-height:1.2;}
+</style></head>
 <body>
 
   <div id="standalone-video-overlay">
@@ -1932,7 +1941,7 @@
         video.load(); 
       } catch(e) {}
 
-      exitFullscreenMode();
+      // V02.8.8: internal companion navigation keeps fullscreen.
 
       const targetDay = getRealTargetDay();
       initCompanionCard(targetDay);
@@ -2022,13 +2031,16 @@
 
     function getUserMediaWithTimeout(constraints, timeoutMs = 6000) {
       return new Promise((resolve, reject) => {
+        let expired=false;
         let timer = setTimeout(() => {
+          expired=true;
           reject(new Error('Timeout'));
         }, timeoutMs);
 
         navigator.mediaDevices.getUserMedia(constraints)
           .then(stream => {
             clearTimeout(timer);
+            if(expired){stream.getTracks().forEach(t=>t.stop());return;}
             resolve(stream);
           })
           .catch(err => {
@@ -2039,12 +2051,7 @@
     }
 
     async function preWarmMicrophonePermission() {
-      try {
-        const stream = await getUserMediaWithTimeout({ 
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } 
-        }, 4000);
-        stream.getTracks().forEach(track => track.stop());
-      } catch (e) {}
+      try { const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});stream.getTracks().forEach(t=>t.stop()); }catch(e){}
     }
 
     async function playStandaloneVideo(modeType, startSeekSec = 0, onEndedCallback) {
@@ -2081,7 +2088,7 @@
         standaloneVideo.load();
         standaloneOverlay.style.display = 'none';
 
-        exitFullscreenMode();
+        // V02.8.8: internal companion navigation keeps fullscreen.
 
         if (typeof onEndedCallback === 'function') {
           onEndedCallback();
@@ -2101,6 +2108,7 @@
     }
 
     async function playTeacherGuideAndRecite() {
+      await preWarmMicrophonePermission();
       requestFullscreenMode();
       markFirstCardSeen();
       const compOverlay = document.getElementById('companion-overlay');
@@ -2112,7 +2120,6 @@
         compOverlay.style.display = 'none';
         compOverlay.style.pointerEvents = 'auto';
 
-        await preWarmMicrophonePermission();
 
         hasEnteredReciting = true;
         const btnCardSettingDynamic = document.getElementById('btn-card-setting-dynamic');
@@ -2143,6 +2150,7 @@
     }
 
     async function closeCompanionCard() {
+      await preWarmMicrophonePermission();
       requestFullscreenMode();
       markFirstCardSeen();
       
@@ -2155,7 +2163,6 @@
         compOverlay.style.display = 'none';
         compOverlay.style.pointerEvents = 'auto';
 
-        await preWarmMicrophonePermission();
 
         hasEnteredReciting = true;
         const btnCardSettingDynamic = document.getElementById('btn-card-setting-dynamic');
@@ -3047,12 +3054,24 @@
       } catch (e) { return false; }
     }
 
+    function v288PlaceCycleToast(){
+      const el=scheduleToast;if(!el||el.dataset.cycle!=='1'||el.style.display==='none')return;
+      const core=centerCore.getBoundingClientRect(), canvas=pdfCanvas.getBoundingClientRect(), line=parsedTextLines[currentLineIndex];
+      if(!core.height)return;
+      const y=line&&pdfCanvas.height?canvas.top+line.underLineY*canvas.height/pdfCanvas.height:core.top;
+      el.style.left=(core.left+core.width/2)+'px';
+      el.style.top=(y<core.top+core.height/2?core.bottom-5:core.top+5)+'px';
+      el.style.transform=y<core.top+core.height/2?'translate(-50%,-100%)':'translate(-50%,0)';
+    }
     function showToast(msg, duration = 6000) {
       if (!scheduleToast) return;
       duration = Math.round(duration * 3 / 5);
       scheduleToast.innerHTML = msg.replace(/\n/g, '<br>');
       scheduleToast.style.display = 'block';
       scheduleToast.style.opacity = '1';
+      scheduleToast.dataset.cycle=(currentCoreMode==='mode3'&&/^第\s*\d+\s*遍$/.test(msg))?'1':'0';
+      scheduleToast.style.left='';scheduleToast.style.top='';scheduleToast.style.transform='';
+      v288PlaceCycleToast();
       clearTimeout(scheduleToast._timer);
       scheduleToast._timer = setTimeout(() => {
         scheduleToast.style.opacity = '0';
@@ -3614,6 +3633,7 @@
       if (img.decode) await img.decode().catch(() => {});
     }
     function returnToCombinHome(){
+      exitFullscreenMode();
       saveCurrentAppState();
       const u=new URL('../index.html',location.href);
       const p=new URLSearchParams(location.search);
@@ -4261,7 +4281,7 @@
     }
 
     function handleRestoreCompanionButtons() {
-      exitFullscreenMode();
+      // V02.8.8: internal companion navigation keeps fullscreen.
       showToast('展悲智翼飛佛地', 3500);
 
       const cardStage = document.getElementById('cardStage');
@@ -5006,6 +5026,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     }
     let joy110RetryNotice=false, joy110NoticeTimer=null;
     function joy110PlaceNotice(){
+      v288PlaceCycleToast();
       const el=document.getElementById('z107-status');if(!el||el.hidden)return;
       const host=document.getElementById('landscape-container').getBoundingClientRect();
       const core=centerCore.getBoundingClientRect();
@@ -5725,5 +5746,10 @@ async function combinDownloadAll(){
   <!-- OF05：沿用 OF04，僅改善比對閃爍與自讀聲控靈敏度 -->
   <!-- 第三階段：離線 Service Worker 整合留待第四階段 -->
 <script>window.addEventListener('pagehide',()=>{try{joy109Disconnect();joy109Worker?.terminate();joy109Worker=null;joy109Load=null;joy109Ready=false;}catch(e){console.warn(e);}});</script>
-</body>
+<script>/* V02.8.8: navigation cannot carry native fullscreen across documents. */
+if(new URLSearchParams(location.search).get('full')==='1'){
+ const enter=()=>{const root=document.documentElement;try{if(!document.fullscreenElement&&!document.webkitFullscreenElement)Promise.resolve((root.requestFullscreen||root.webkitRequestFullscreen)?.call(root)).catch(()=>{});}catch(e){}};
+ document.addEventListener('click',function v288First(e){if(!e.isTrusted||e.target.closest('#companionActionsRow'))return;document.removeEventListener('click',v288First);enter();},{passive:true});
+}
+</script></body>
 </html>
