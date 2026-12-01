@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>COMBIN V3.1.4 全螢幕測試入口</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#f3f4e9;color:#244b31;font-family:system-ui,'Microsoft JhengHei',sans-serif} [hidden]{display:none!important}
+#home{min-height:100%;display:grid;place-content:center;text-align:center;padding:24px;gap:18px}h1{font-size:clamp(28px,5vw,52px);margin:0}p{margin:0;font-size:clamp(16px,2.7vw,24px)}.buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}button{font:inherit;cursor:pointer;border:0;border-radius:18px;padding:24px 12px;color:white;font-size:clamp(24px,4vw,44px);font-weight:bold;background:#397b48;min-height:100px}button[data-app=check]{background:#3979ad}button:focus-visible{outline:4px solid #efb742;outline-offset:4px}#status{font-size:18px;min-height:2em}#stage{position:fixed;inset:0;background:#fff;overflow:hidden}#stage iframe{display:block;border:0;width:100%;height:100%}#loading{position:absolute;inset:0;display:grid;place-items:center;background:#f3f4e9;font-size:26px;pointer-events:none}#stage:fullscreen{width:100%;height:100%;background:#fff}a{color:#365e47;font-size:18px} @media(max-width:480px){.buttons{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main id="home">
+<h1>歡喜背書・歡喜驗誦</h1>
+<p>V3.1.4 全螢幕獨立測試入口</p>
+<div class="buttons"><button data-app="learn">歡喜背書</button><button data-app="check">歡喜驗誦</button></div>
+<p id="status" role="status" aria-live="polite">手機請先橫放，使用 Chrome 或 Safari 開啟。</p>
+<a href="./index.html" id="official">返回正式入口</a>
+</main>
+<section id="stage" hidden aria-label="子程式全螢幕容器"><div id="loading">正在開啟程式…</div></section>
+<script>
+'use strict';
+const home=document.querySelector('#home'),stage=document.querySelector('#stage'),loading=document.querySelector('#loading'),status=document.querySelector('#status');
+const root=new URL('./',location.href),official=new URL('index.html',root),params=new URLSearchParams(location.search),keys=['classic','g','group','s','start'];
+const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),line=/\bLine\//i.test(navigator.userAgent);
+let frame=null,active=false,session=0,fullResult='',closing=false;
+function fullElement(){return document.fullscreenElement||document.webkitFullscreenElement||null;}
+function standalone(){return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;}
+function setStatus(s){status.textContent=s;}
+for(const k of keys)if(params.has(k))official.searchParams.set(k,params.get(k));
+document.querySelector('#official').href=official.href;
+function isRootReturn(url){return url.origin===root.origin&&(url.pathname===root.pathname||url.pathname===official.pathname);}
+async function returnHome(reason){
+ if(!active||closing)return;closing=true;active=false;++session;
+ if(frame){frame.remove();frame=null;}
+ if(fullElement()===stage){try{const f=document.exitFullscreen||document.webkitExitFullscreen;if(f)await f.call(document);}catch(e){}}
+ stage.hidden=true;home.hidden=false;loading.hidden=false;closing=false;
+ setStatus(reason+'；'+(fullResult||'全螢幕狀態未確認'));
+}
+function launch(app){
+ if(active||closing)return;
+ if(line){setStatus('請先由 LINE 選擇「在瀏覽器開啟」。');return;}
+ if(mobile&&matchMedia('(orientation: portrait)').matches){setStatus('請先將手機橫放，再按一次。');return;}
+ if(!['learn','check'].includes(app))return;
+ const token=++session;active=true;fullResult='';home.hidden=true;stage.hidden=false;loading.hidden=false;
+ // Call within the actual button click, BEFORE any asynchronous work.
+ try{
+  const f=stage.requestFullscreen||stage.webkitRequestFullscreen;
+  if(f){Promise.resolve(f.call(stage)).then(()=>{if(token===session)fullResult=fullElement()===stage?'外層全螢幕已啟動':'瀏覽器未確認全螢幕';}).catch(()=>{if(token===session)fullResult=standalone()?'使用獨立應用程式畫面':'瀏覽器拒絕全螢幕，採一般畫面';});}
+  else fullResult=standalone()?'使用獨立應用程式畫面':'瀏覽器不支援網頁全螢幕';
+ }catch(e){fullResult='瀏覽器不支援全螢幕';}
+ const target=new URL(app+'/index.html',root);
+ if(app==='learn'){const c=params.get('classic');target.searchParams.set('classic',/^[a-zA-Z0-9_-]+$/.test(c||'')?c:'xiu_xin');for(const k of keys.slice(1))if(params.has(k))target.searchParams.set(k,params.get(k));}
+ const child=document.createElement('iframe');frame=child;child.title=app==='learn'?'歡喜背書':'歡喜驗誦';
+ // Same-origin, no sandbox: preserve storage and workers. Parent alone owns fullscreen.
+ child.setAttribute('allow',"microphone 'self'; autoplay 'self'; web-share 'self'; fullscreen 'none'");
+ child.addEventListener('load',()=>{
+  if(!active||token!==session||frame!==child)return;
+  try{const url=new URL(child.contentWindow.location.href);if(url.href==='about:blank')return;
+   if(isRootReturn(url)){void returnHome('已返回測試首頁');return;}
+   loading.hidden=true;
+  }catch(e){loading.hidden=true;}
+ });
+ child.src=target.href;stage.insertBefore(child,loading);
+}
+document.querySelectorAll('[data-app]').forEach(b=>b.addEventListener('click',()=>launch(b.dataset.app)));
+function fullChanged(){if(active&&fullElement()===stage)fullResult='外層全螢幕已啟動';}
+document.addEventListener('fullscreenchange',fullChanged);document.addEventListener('webkitfullscreenchange',fullChanged);
+</script>
+</body>
+</html>
