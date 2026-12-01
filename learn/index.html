@@ -37,7 +37,7 @@
   </script>
 
   <script src="../shared-offline-client.js"></script>
-  <script src="../shared-account.js?v=0207"></script>
+  <script src="../shared-account.js?v=0208"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
@@ -4691,8 +4691,9 @@ function ofMergeJournal(s){
   if(s.applied.length){for(const id of s.applied)localStorage.removeItem(OFFERING_JOURNAL_PREFIX+id);s.applied=[];ofWrite(s);}
   return s;
 }
-function ofThreshold(count) { return count < 3 ? 1 : count === 3 ? 100 : count === 4 ? 200 : 300; }
-function ofCount(s) { return Math.max(0,Number(s.profile?.sourceCounts?.[SPLIT_KIND]||0)); }
+function ofThreshold(count) { return count < 5 ? 1 : count < 8 ? 100 : count < 10 ? 200 : 300; }
+function ofTarget(s){return s.profile?.programOfferingCounts ? ofThreshold(ofCount(s)) : (ofCount(s)<3?1:ofCount(s)===3?100:ofCount(s)===4?200:300);}
+function ofCount(s) { const key=OFFERING_SOURCE==='assistant'?'check':OFFERING_SOURCE==='green'?'green':'learn';return Math.max(0,Number(s.profile?.programOfferingCounts?.[key]??s.profile?.sourceCounts?.[SPLIT_KIND]??0)); }
 function ofUpdateEntry(s,row) {
   const same=s.pending.find(r=>['date','classic','group','start','source'].every(k=>r[k]===row[k]));
   if(same) same.coins+=row.coins; else s.pending.push(row);
@@ -4804,6 +4805,7 @@ async function ofSaveProfileLocked() {
   } catch(e){ofSetText('of-profile-hint',e.message||'請檢查輸入');return;}
   ofSetBusy(true);
   try {
+    await CombinAccount.flushBackup();
     const data=await ofRequest(req);
     if(!data.success||!data.profile){ofSetText('of-profile-hint',data.code==='rate'?'登入錯誤次數過多，請稍後再試':data.code==='auth'?'帳號或密碼不正確':data.code==='collision'?'ID 建立衝突，請重新開啟設定':'暫時無法處理帳號，請稍後再試');if(data.code==='collision'&&mode==='register'){s=ofRead();s.draft=null;ofWrite(s);}return;}
     s=await ofStateLock(()=>{const latest=ofRead();if(latest.profile&&latest.profile.id!==cred.id)throw new Error('account_changed');latest.profile={...data.profile,secret:cred.secret,count:Math.max(Number(data.profile.count||0),Number(latest.profile?.count||0))};latest.draft=null;ofWrite(latest);return latest;});
@@ -4820,13 +4822,13 @@ function ofShowResult(kind,opts={}) {
   if(success){const p=opts.personal||{},g=opts.ranking,scoped=g?.scope==='classic';
     ofSetText('of-classic-title',scoped?g.classicName:(scriptureData.find(x=>x.type==='title')?.text||CURRENT_CLASSIC_ID));
     const amount=opts.creditedCoins;ofSetText('of-stat-session',Number.isSafeInteger(amount)?ofFmt(amount):'—');
-    ofSetText('of-result-status',opts.demoView?'推廣示範・查看':opts.previouslyAccepted?'已確認先前批次；上方為本次新增入帳':!scoped?'排行榜暫時無法取得':'');
+    ofSetText('of-result-status',opts.demoView?'推廣示範・查看':opts.previouslyAccepted?'已確認先前批次；上方為本次新增入帳':!scoped||!Array.isArray(g?.globalTotalTop3)?'全球排行榜暫時無法取得':'');
     ofEl('of-result-status').title=g?.updated?'排行榜更新：'+new Date(g.updated).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'';
     ofSetText('of-stat-today',p.scope==='classic'&&Number.isSafeInteger(p.today)?ofFmt(p.today):'—');ofSetText('of-stat-life',Number.isSafeInteger(p.total)?ofFmt(p.total):'—');
-    ofRenderRanks(scoped?g.todayTop3:[],'today-rank-list');ofRenderRanks(scoped?g.totalTop3:[],'total-rank-list');
+    ofRenderRanks(scoped?g.todayTop3:[],'today-rank-list');ofRenderRanks(g?.globalTotalTop3||(g?.scope==='global'?g.totalTop3:[]),'total-rank-list');
     offeringOverlay.style.display='none';leaderboardOverlay.style.display='flex';renderOfferingAchievements(ofEl('of-hearts'),p.total);return;
   }
-  const n=ofPending(s),target=ofThreshold(ofCount(s));ofEl('of-progress-wrap').hidden=true;
+  const n=ofPending(s),target=ofTarget(s);ofEl('of-progress-wrap').hidden=true;
   ofSetText('of-simple-title',kind==='below'?'歡喜精進・福慧累積':kind==='empty'?'歡喜精進・福慧累積':'供養尚未確認');
   ofSetText('of-simple-value','目前已累積 '+ofFmt(n)+' 枚福慧幣');
   ofSetText('of-simple-message',kind==='below'?'為減少網路使用量，\n請累積滿'+target+'枚再上傳。':kind==='empty'?'目前尚無待供養福慧幣。':'福慧幣紀錄保留，請勿清除網站資料。');
@@ -4864,7 +4866,7 @@ async function ofConfirmLocked() {
     await splitPrepare(ofRequest);
     attempt=await ofStateLock(()=>{
       let s=ofRead();if(!s.profile)return {kind:'profile'};
-      s=ofMergeJournal(s);if(s.frozen.some(splitMixed))throw Error("舊混合供養批次尚待管理者查核，請勿清除網站資料。");const n=ofTotal(s.pending.filter(splitOwn))+s.frozen.filter(splitBatchOwn).reduce((a,b)=>a+ofTotal(b.rows),0),session=Number(s.session[ofSessionKey(OFFERING_SCOPE)]||0),target=ofThreshold(ofCount(s));
+      s=ofMergeJournal(s);if(s.frozen.some(splitMixed))throw Error("舊混合供養批次尚待管理者查核，請勿清除網站資料。");const n=ofTotal(s.pending.filter(splitOwn))+s.frozen.filter(splitBatchOwn).reduce((a,b)=>a+ofTotal(b.rows),0),session=Number(s.session[ofSessionKey(OFFERING_SCOPE)]||0),target=ofTarget(s);
       if(!n&&!s.profile.demo)return{kind:'empty'};if(n<target&&!s.profile.demo&&!s.frozen.some(splitBatchOwn))return{kind:'below'};
       const batches=splitFreeze(s);
       // 若另一頁剛好新增逐次日誌，會保留至下一次，不會被這次確認清除。
@@ -4886,6 +4888,8 @@ async function ofConfirmLocked() {
     catch(e){ofSetText('of-entry-hint','手機儲存異常，待傳紀錄未清除；下次仍可安全確認');return;}
     if(data.status==='below'){ofShowResult('below');return;}
     if(data.status!=='ok'||accepted.size!==ids.length)throw new Error('unconfirmed');
+    // Acknowledged ledger is already saved; a ranking failure must never resubmit coins.
+    if(!Array.isArray(data.ranking?.globalTotalTop3)&&data.profile.programOfferingCounts){try{const rank=await ofRequest({action:'rank',id:profile.id,secret:profile.secret});if(rank.success&&rank.ranking)data.ranking=rank.ranking;}catch{}}
     ofShowResult('success',{creditedCoins:data.creditedCoins,previouslyAccepted:data.previouslyAccepted,personal:data.personal,ranking:data.ranking,demoView:data.demoView===true});
     try{triggerOfferingCoinRain(ofEl('of-rain'));}catch(e){}
   }catch(e){

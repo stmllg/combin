@@ -1,4 +1,4 @@
-/* COMBIN V02.7: persistent identity recovery; private ledgers remain independent. */
+/* COMBIN V02.8: persistent identity recovery; private ledgers remain independent. */
 (function (g) {
   'use strict';
   const KEY = 'combin_shared_account_v1';
@@ -25,14 +25,23 @@
   const rev=x=>Number.isSafeInteger(x?.revision)&&x.revision>=0?x.revision:0;
   const validState=x=>!!x&&typeof x==='object'&&'profile'in x&&'draft'in x&&(!x.profile||valid(x.profile));
   const same=(a,b)=>a?.id===b?.id&&a?.secret===b?.secret;
+  const validDraft=d=>!!d&&valid(d);
+  function canReplace(old,next){
+    if(!validState(old))return true;
+    if(rev(old)>rev(next))return false;
+    if(valid(old.profile)&&!valid(next.profile)&&next.reset!==true)return false;
+    if(valid(old.profile)&&valid(next.profile)&&!same(old.profile,next.profile))return false;
+    if(old.reset===true&&!old.profile&&rev(old)===rev(next)&&next.profile)return false;
+    return rev(old)<rev(next)||encode(old)===encode(next);
+  }
   const empty=()=>({profile:null,draft:null,conflict:false,greenOwner:null,revision:0});
   function bounded(p,ms=5000){return new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('帳號備份讀取逾時')),ms);Promise.resolve(p).then(x=>{clearTimeout(t);resolve(x);},e=>{clearTimeout(t);reject(e);});});}
   function dbOpen(){return new Promise((resolve,reject)=>{const r=g.indexedDB.open(DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE);};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('帳號資料庫暫時被鎖定'));});}
   async function dbRead(){const db=await dbOpen();try{return await new Promise((ok,no)=>{const t=db.transaction(STORE,'readonly'),r=t.objectStore(STORE).get(KEY);r.onsuccess=()=>ok(r.result??null);r.onerror=()=>no(r.error);t.onabort=()=>no(t.error);});}finally{db.close();}}
-  async function dbWrite(record){const db=await dbOpen();try{await new Promise((ok,no)=>{const t=db.transaction(STORE,'readwrite'),st=t.objectStore(STORE),r=st.get(KEY);r.onsuccess=()=>{if(rev(r.result)<=rev(record))st.put(record,KEY);};t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error);});}finally{db.close();}}
+  async function dbWrite(record){const db=await dbOpen();try{await new Promise((ok,no)=>{const t=db.transaction(STORE,'readwrite'),st=t.objectStore(STORE),r=st.get(KEY);r.onsuccess=()=>{if(canReplace(r.result,record))st.put(record,KEY);else if(encode(r.result)!==encode(record))t.abort();};t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error);});}finally{db.close();}}
   async function opfsDir(create){return (await g.navigator.storage.getDirectory()).getDirectoryHandle(DB,{create});}
-  async function fileRead(){try{const dir=await opfsDir(false),h=await dir.getFileHandle(FILE);return JSON.parse(await (await h.getFile()).text());}catch(e){if(e.name==='NotFoundError')return null;throw e;}}
-  async function fileWrite(record){const dir=await opfsDir(true);let old=null;try{old=await fileRead();}catch{}if(rev(old)>rev(record))return;const h=await dir.getFileHandle(FILE,{create:true}),w=await h.createWritable();try{await w.write(encode(record));await w.close();}catch(e){try{await w.abort();}catch{}throw e;}}
+  async function fileRead(){try{const dir=await opfsDir(false),h=await dir.getFileHandle(FILE);return JSON.parse(await (await h.getFile()).text());}catch(e){if(e.name==='NotFoundError')return null;if(e.name==='SyntaxError')return {corrupt:true};throw e;}}
+  async function fileWrite(record){const dir=await opfsDir(true);let old=await fileRead();if(!canReplace(old,record))throw Error('帳號備份有較新或不同身分，已保留');const h=await dir.getFileHandle(FILE,{create:true}),w=await h.createWritable();try{await w.write(encode(record));await w.close();}catch(e){try{await w.abort();}catch{}throw e;}}
   async function readBackup(supported,fn){if(!supported)return {available:false,value:null};try{return {available:true,value:await bounded(fn())};}catch{return {available:true,failed:true,value:null};}}
   function legacyIdentity(){
     const candidates=[safeRead(ledgerKey('green'))?.profile,safeRead(legacyKey)?.profile,...names.map(n=>safeRead(ledgerKey(n))?.profile)].filter(valid);
@@ -41,12 +50,15 @@
     const p={...a,sourceCounts:{...a.sourceCounts}};for(const c of candidates){p.count=Math.max(Number(p.count||0),Number(c.count||0));for(const k of Object.keys(c.sourceCounts||{}))p.sourceCounts[k]=Math.max(Number(p.sourceCounts[k]||0),Number(c.sourceCounts[k]||0));}
     return {...empty(),profile:p};
   }
-  function persistLocal(record){try{localStorage.setItem(KEY,encode(record));backupStatus.local=true;}catch{backupStatus.local=false;}current=record;}
+  function persistLocal(record){
+    const old=safeRead(KEY);if(validState(old)&&!canReplace(old,record))throw Error('共用帳號已更新，停止覆蓋舊資料');
+    try{localStorage.setItem(KEY,encode(record));backupStatus.local=true;}catch{backupStatus.local=false;}current=record;
+  }
   function scheduleBackup(record){
     const snapshot=JSON.parse(encode(record));
     pending=pending.catch(()=>{}).then(()=>lock(KEY+':backup',async()=>{
       // An older page must never replace a newer account record.
-      const live=safeRead(KEY);if(validState(live)&&rev(live)>rev(snapshot))return;
+      const live=safeRead(KEY);if(validState(live)&&!canReplace(live,snapshot))return;
       const tasks=[];
       if(g.indexedDB)tasks.push(bounded(dbWrite(snapshot)).then(()=>backupStatus.indexedDB=true,()=>backupStatus.indexedDB=false));
       if(g.navigator?.storage?.getDirectory)tasks.push(bounded(fileWrite(snapshot)).then(()=>backupStatus.opfs=true,()=>backupStatus.opfs=false));
@@ -56,14 +68,17 @@
   async function initialize(){
     const [idb,opfs]=await Promise.all([readBackup(!!g.indexedDB,dbRead),readBackup(!!g.navigator?.storage?.getDirectory,fileRead)]);
     let raw=null,localFailed=false;try{raw=read(KEY);}catch{localFailed=true;}
-    const candidates=[raw,idb.value,opfs.value].filter(validState);
+    const candidates=[raw,idb.value,opfs.value,current].filter(validState);
     const newest=candidates.slice().sort((a,b)=>rev(b)-rev(a))[0];
     // A blank legacy record must not hide a valid account. Only an explicit, newer reset may do that.
     const profiles=candidates.filter(x=>valid(x.profile));
     const reset=newest?.reset===true&&!newest.profile&&profiles.every(x=>rev(x)<rev(newest));
     let chosen=reset?newest:profiles.slice().sort((a,b)=>rev(b)-rev(a))[0]||newest;
     if(!reset&&profiles.some(x=>!same(x.profile,chosen?.profile))){throw Error('帳號備份出現不同身分，已停止覆蓋。請勿清除網站資料，請聯絡管理者。');}
-    if(!chosen?.profile&&!reset&&!chosen?.draft){const old=legacyIdentity();if(old.profile||old.conflict)chosen=old;}
+    if(!chosen?.profile&&!reset){
+      const old=legacyIdentity();if(old.profile||old.conflict)chosen=old;
+      else{const drafts=candidates.filter(x=>validDraft(x.draft));if(drafts.length){const d=drafts.slice().sort((a,b)=>rev(b)-rev(a))[0];if(drafts.some(x=>!same(x.draft,d.draft)))throw Error('帳號建立備份出現不同身分，請勿清除網站資料');chosen=d;}}
+    }
     if(!chosen?.profile&&!reset&&(idb.failed||opfs.failed||localFailed||[raw,idb.value,opfs.value].some(x=>x!==null&&!validState(x))))throw Error('帳號備份暫時無法確認，請重新開啟程式，勿建立新帳號。');
     chosen=chosen||empty();
     chosen={...chosen,revision:Math.max(Date.now(),rev(chosen)+1,...candidates.map(x=>rev(x)+1)),profile:chosen.profile||null,draft:chosen.draft||null};
@@ -75,10 +90,12 @@
     if(!initialized)throw startupError||Error('正在確認個人帳號備份，請稍後再試');
     const stored=safeRead(KEY);
     if(validState(stored)&&current?.profile&&stored.profile&&!same(current.profile,stored.profile))throw Error('共用帳號已變更，請重新開啟程式');
+    if(validState(stored)&&rev(stored)===rev(current)&&encode(stored)!==encode(current)&&stored.profile&&current?.profile)throw Error('共用帳號同時更新，請重新開啟程式');
     if(validState(stored)&&rev(stored)>rev(current)&&(stored.profile||!current?.profile||stored.reset===true)){
       current=stored;
     }else if(!validState(stored)||encode(stored)!==encode(current)){
       // Empty/corrupt or stale localStorage must not overwrite a valid in-memory identity.
+      if(validState(stored)&&!stored.profile&&current?.profile&&stored.reset!==true&&rev(stored)>=rev(current))current={...current,revision:Math.max(Date.now(),rev(stored)+1)};
       persistLocal(current);scheduleBackup(current);
     }
     return JSON.parse(encode(current));
@@ -108,10 +125,16 @@
       if(s.profile&&a.profile&&!same(s.profile,a.profile))throw Error('不可直接更換共用帳號');
       if(s.profile&&a.conflict&&a.greenOwner&&s.profile.id!==a.greenOwner&&hasPending('green'))throw Error('長青版尚有原帳號的福慧幣，請先登入該帳號完成供養');
       if(!s.profile&&a.profile){if(!resetAllowed)throw Error('禁止空白帳號覆蓋有效帳號');assertCanSwitch();}
+      if(s.profile&&a.profile&&same(s.profile,a.profile)){
+        s.profile.count=Math.max(Number(s.profile.count||0),Number(a.profile.count||0));
+        for(const key of ['sourceCounts','programOfferingCounts'])if(a.profile[key]||s.profile[key]){
+          const merged={...a.profile[key],...s.profile[key]};for(const k of Object.keys(merged))merged[k]=Math.max(Number(a.profile[key]?.[k]||0),Number(s.profile[key]?.[k]||0));s.profile[key]=merged;
+        }
+      }
       const next={...a,profile:s.profile,draft:s.draft};
       if(s.profile){next.conflict=false;next.greenOwner=null;}
       commit(next);
-      snapshots.set(s,{profile:p,draft:d});
+      snapshots.set(s,{profile:encode(s.profile),draft:d});
     }
     const {profile,draft,...privateLedger}=s;
     localStorage.setItem(key,encode(privateLedger));
@@ -128,11 +151,14 @@
   }
   const ready=lock(KEY+':state',initialize).catch(e=>{startupError=e;});
   async function ensureReady(){await ready;if(startupError)throw startupError;}
-  const stateLock=async fn=>{await ensureReady();return lock(KEY+':state',async()=>{try{return await fn();}finally{await pending;}});};
-  const actionLock=async fn=>{await ensureReady();return lock(KEY+':cloud-action',async()=>{try{return await fn();}finally{await pending;}});};
+  async function flushBackup(){await ensureReady();await pending;if(!backupStatus.local&&!backupStatus.indexedDB&&!backupStatus.opfs)throw Error('個人帳號尚未成功保存，請勿關閉程式');}
+  async function repair(){await ensureReady();return lock(KEY+':state',async()=>{const before=current;const local=safeRead(KEY);if(validState(local)&&rev(local)>rev(before)){identity();}else if(!validState(local)){await initialize();}else{identity();}await scheduleBackup(current);});}
+  const stateLock=async fn=>{await ensureReady();return lock(KEY+':state',async()=>{try{return await fn();}finally{await flushBackup();}});};
+  const actionLock=async fn=>{await ensureReady();return lock(KEY+':cloud-action',async()=>{try{return await fn();}finally{await flushBackup();}});};
   function explicitReset(key,s){resetAllowed=true;try{return writeLedger(key,s);}finally{resetAllowed=false;}};
-  g.addEventListener('pageshow',()=>{if(initialized){try{scheduleBackup(identity());}catch{}}});
-  g.addEventListener('storage',e=>{if(initialized&&e.key===KEY){try{identity();}catch{}}});
+  g.addEventListener('pageshow',()=>{if(initialized)repair().catch(()=>{});});
+  g.addEventListener('storage',e=>{if(initialized&&(e.key===KEY||e.key===null))repair().catch(()=>{});});
+  g.document?.addEventListener('visibilitychange',()=>{if(initialized&&g.document.visibilityState==='visible')repair().catch(()=>{});});
   const WARNING='請務必保存個人帳號卡。若日後遺失帳號或密碼，且無法找回，只能重新申請，無法復原原有資料及累積供養紀錄。';
   function cardCanvas(p){
     if(!valid(p))throw Error('目前沒有可用的原始帳號及密碼');
@@ -170,5 +196,5 @@
     const dispose=()=>{img.removeAttribute('src');dialog.remove();};close.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',dispose,{once:true});
     actions.append(save,close);dialog.append(title,img,warning,actions,status);(document.fullscreenElement||document.body).append(dialog);dialog.showModal();
   }
-  g.CombinAccount={ready:ensureReady,backupStatus:()=>({...backupStatus}),explicitReset,ledger,writeLedger,stateLock,actionLock,assertRegister,assertLogin,assertCanSwitch,showCard,warning:WARNING,hasConflict:()=>!!identity().conflict};
+  g.CombinAccount={ready:ensureReady,flushBackup,backupStatus:()=>({...backupStatus}),explicitReset,ledger,writeLedger,stateLock,actionLock,assertRegister,assertLogin,assertCanSwitch,showCard,warning:WARNING,hasConflict:()=>!!identity().conflict};
 })(window);
