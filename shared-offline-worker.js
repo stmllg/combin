@@ -1,4 +1,4 @@
-/* COMBIN 共用離線資源 V1. 只處理公開教材與靜態檔案；不碰帳號、供養、進度。 */
+/* COMBIN V02.6 共用離線資源 V1. 只處理公開教材與靜態檔案；不碰帳號、供養、進度。 */
 'use strict';
 const BASE = self.COMBIN_ROOT;
 const SHARED = 'combin-shared-public-assets-v1';
@@ -11,7 +11,7 @@ function classify(input) {
   const u = new URL(input, BASE);
   if(u.origin===BASE.origin && u.pathname.startsWith(BASE.pathname)) {
     const p=u.pathname.slice(BASE.pathname.length);
-    if(/^(?:classic\/[\w-]+_sentences\.json|classic\/[\w-]+_video\.mp4|Z_[\w-]+\.mp4|(?:images|cards)\/[^/]+\.(?:webp|png|jpe?g)|learn\/(?:images_config|images_text|teacher_text)\.json|check\/pinyin\.json|icon-[\w-]+\.png)$/i.test(p)) return 'asset';
+    if(/^(?:cards\/cards_manifest\.json|classic\/[\w-]+_sentences\.json|classic\/[\w-]+_video\.mp4|Z_[\w-]+\.mp4|(?:images|cards)\/[^/]+\.(?:webp|png|jpe?g)|learn\/(?:images_config|images_text|teacher_text)\.json|check\/pinyin\.json|icon-[\w-]+\.png)$/i.test(p)) return 'asset';
     if(/^(?:index\.html|manifest\.webmanifest|entry-sw\.js|shared-offline-(?:client|worker)\.js|shared-account\.js|classic-discovery\.js|learn\/index\.html|green\/(?:green_index\.html|green_manifest\.webmanifest|green-sw\.js)|check\/(?:index\.html|ui\.css|android\.css|apple\.css|platform\.js|recite-core\.js|app\.js|offering\.js|offering\.css|panel\.js|worker\.js|pcm-worklet\.js|aspiration\.webp|manifest\.webmanifest|icon\.svg)|speech_models\/(?:model-loader-worker\.js|model-manager\.js|model-manifest\.json))$/.test(p)) return 'shell';
     if(p===''||p==='learn/'||p==='check/') return 'shell';
   }

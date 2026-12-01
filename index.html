@@ -133,6 +133,7 @@ const classic=params.get('classic');
 const target=new URLSearchParams({classic:/^[a-zA-Z0-9_-]+$/.test(classic||'')?classic:'xiu_xin'});
 for(const key of ['g','group','s','start'])if(params.has(key))target.set(key,params.get(key));
 document.getElementById('learn').href='learn/index.html?'+target.toString();
+window.addEventListener('load',()=>{/* COMBIN V02.6 */ void window.CombinOffline?.prepareAll(target.get('classic'));},{once:true});
 // 日後在此填入兩個教學網址。
 const tutorialLinks={software:''};document.getElementById('phone').onclick=openSetup;
 for(const [id,url] of Object.entries(tutorialLinks))document.getElementById(id).addEventListener('click',()=>{if(url)location.href=url;else alert('教學連結尚未開放。');});
