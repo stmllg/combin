@@ -1,0 +1,107 @@
+/* COMBIN V02.8.4 — shared offering presentation and first-use gate. */
+(function(){'use strict';
+const $=id=>document.getElementById(id),check=!!$('co-dialog');
+const style=document.createElement('style');style.textContent=`
+.c84-surface{background:#f3f0e4!important;color:#345740!important;box-sizing:border-box!important;font-family:system-ui,"Microsoft JhengHei",sans-serif!important;}
+#offering-modal-overlay .offering-card,#leaderboard-modal-overlay .leaderboard-card,#co-dialog{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;padding:max(5px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;overflow:auto!important;box-sizing:border-box!important;gap:4px!important;}
+#co-dialog{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;text-align:center;}
+#co-dialog[open]{display:flex;flex-direction:column;}
+#offering-modal-overlay,#leaderboard-modal-overlay{padding:0!important;background:#f3f0e4!important;}
+.c84-entry{flex:1;min-height:0;display:flex!important;flex-direction:column;justify-content:space-between!important;gap:.28em!important;font-size:var(--entry-size,20px)!important;line-height:1.15!important;}
+.c84-entry[hidden],.c84-grid[hidden],.c84-success[hidden]{display:none!important;}
+.c84-entry-title,.c84-entry-title strong{font-size:1.12em!important;font-weight:800!important;color:#80632c!important;text-align:center;justify-content:center!important;line-height:1.15!important;}
+.c84-user{display:flex!important;justify-content:space-between!important;align-items:center;gap:.35em!important;flex-wrap:wrap!important;}
+.c84-user button{font-size:1em!important;line-height:1.2!important;min-height:0!important;padding:.25em .45em!important;max-width:100%;}
+.c84-identity{background:transparent!important;border:0!important;color:#345740!important;text-align:left;white-space:normal!important;overflow-wrap:anywhere!important;}
+.c84-count{flex:1;min-height:0;display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;text-align:center!important;gap:.2em!important;background:#fffdf6!important;border:1px solid #cdbd98!important;border-radius:10px;padding:.25em!important;width:100%!important;max-width:none!important;box-sizing:border-box!important;font-size:1em!important;}
+.c84-count section{border:0!important;background:none!important;width:100%!important;padding:0!important;font-size:inherit!important;}
+.c84-count strong,.c84-count b{display:block!important;font-size:2.35em!important;line-height:1.1!important;color:#80632c!important;margin:.1em 0!important;}
+.c84-threshold{font-size:.78em!important;color:#345740!important;}
+.c84-actions{display:grid!important;grid-template-columns:1fr 1fr!important;gap:.35em!important;width:100%!important;max-width:none!important;margin:0!important;align-self:stretch!important;}
+.c84-actions button,.c84-main,.c84-light{font-family:inherit!important;font-size:1.05em!important;font-weight:800!important;border-radius:9px!important;min-height:0!important;padding:.4em .5em!important;line-height:1.1!important;}
+.c84-main{background:#355d46!important;color:white!important;border:1px solid #355d46!important;}
+.c84-light{background:#f8fcf5!important;color:#345740!important;border:1px solid #8ba38c!important;}
+.c84-entry [role=status],#co-message{font-size:.75em!important;margin:0!important;line-height:1.2!important;min-height:0!important;white-space:normal!important;}
+.c84-entry [role=status]:empty,#co-message:empty,#co-rank-time:empty,.of-result-status:empty{display:none!important;}
+.c84-head{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:.35em!important;white-space:nowrap!important;min-height:0!important;flex:0 0 auto!important;background:transparent!important;font-size:var(--header-size,16px)!important;line-height:1.1!important;margin:0!important;}
+.c84-head[hidden]{display:none!important;}
+.c84-head>*{font-size:1em!important;font-weight:800!important;white-space:nowrap!important;flex:0 0 auto!important;overflow:visible!important;text-overflow:clip!important;min-width:0!important;line-height:1.1!important;}
+.c84-head b{font-size:inherit!important;font-weight:inherit!important;display:inline!important;margin:0!important;}
+.c84-head>*:first-child{color:#80632c!important;}.c84-head>*:nth-child(2){color:#8c3346!important;}.c84-head button{padding:.32em .48em!important;min-height:0!important;background:#355d46!important;color:white!important;border:0!important;border-radius:7px!important;}
+.c84-success{display:flex!important;flex-direction:column!important;flex:1;min-height:0;gap:4px;}
+#co-result{flex:1;min-height:0;display:flex;flex-direction:column;}#co-result[hidden]{display:none!important;}
+.c84-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;min-height:0!important;flex:1!important;gap:4px!important;font-size:var(--grid-size,16px)!important;}
+.c84-grid section{background:#fffdf6!important;border:1px solid #cdbd98!important;border-radius:8px!important;color:#345740!important;padding:.22em!important;min-height:0!important;min-width:0!important;display:flex!important;flex-direction:column!important;gap:.14em!important;text-align:center;overflow:hidden!important;}
+.c84-grid h2,.c84-grid h3{font-size:1em!important;font-weight:800!important;line-height:1.15!important;margin:0!important;padding:0 0 .14em!important;white-space:nowrap!important;border-bottom:1px solid #d3c5a3!important;color:#345740!important;}
+.c84-grid .of-stat-pair,.c84-grid section>p{flex:1;min-height:0;display:flex!important;flex-direction:column;justify-content:center;align-items:center;font-size:.9em!important;line-height:1.1!important;gap:0!important;margin:0!important;}
+.c84-grid .of-stat-pair span{font-size:1em!important;}.c84-grid .of-stat-pair b,.c84-grid section>p b{font-size:1.65em!important;color:#80632c!important;line-height:1.04!important;margin:0!important;white-space:nowrap!important;}
+.c84-grid .ach-stack{flex:1;min-height:0;--ach-size:clamp(10px,3.5dvh,25px);padding:0!important;gap:1px!important;}
+.c84-grid .ach-row{min-height:0!important;flex:1;}.c84-grid .ach-icon{height:min(var(--ach-size),100%)!important;}
+.c84-grid #today-rank-list,.c84-grid #total-rank-list,.c84-grid #co-today-rank,.c84-grid #co-total-rank{display:grid!important;grid-template-rows:repeat(5,minmax(0,1fr))!important;flex:1!important;min-height:0!important;gap:0!important;}
+.c84-grid .of-rank-item,.c84-grid .co-rank{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:.18em!important;padding:0!important;min-height:0!important;min-width:0!important;font-size:1em!important;line-height:1.05!important;border-color:#ded7c4!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .c84-grid .of-rank-name,:is(#leaderboard-modal-overlay,#co-dialog) .c84-grid .of-rank-count,:is(#leaderboard-modal-overlay,#co-dialog) .c84-grid .co-rank span,:is(#leaderboard-modal-overlay,#co-dialog) .c84-grid .co-rank b{font-size:inherit!important;font-weight:800!important;line-height:1.05!important;white-space:nowrap!important;max-width:none!important;margin:0!important;}
+.c84-grid .of-rank-name,.c84-grid .co-rank span{color:#345740!important;flex:1;min-width:0;text-align:left!important;overflow:visible!important;text-overflow:clip!important;}
+.c84-grid .of-rank-count,.c84-grid .co-rank b{color:#80632c!important;flex:none;overflow:visible!important;text-overflow:clip!important;}
+.c84-foot{flex:0 0 auto!important;min-height:0!important;margin:0!important;gap:0!important;padding:0!important;}
+.c84-foot:has(>span:empty):not(:has(button)){display:none!important;}
+#co-dialog #co-header{font-size:1.12em!important;}#co-dialog #co-message{flex:none;}
+#co-dialog #co-account{flex:1;overflow:auto;}
+#co-account-card,#of-account-card{width:100%!important;background:#355d46!important;color:white!important;font-weight:800!important;order:-1;}
+#c84-welcome{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));box-sizing:border-box;background:#f3f0e4;color:#345740;overflow:auto;font:700 var(--welcome-size,18px)/1.25 system-ui,"Microsoft JhengHei",sans-serif;}
+#c84-welcome::backdrop{background:#f3f0e4;}#c84-welcome .c84-welcome-inner{display:flex;flex-direction:column;gap:.35em;min-height:100%;}#c84-welcome h1{font-size:1.3em;line-height:1.15;margin:0;text-align:center;color:#80632c;}#c84-welcome p{font-size:1em;margin:0;padding:.26em 0;border-bottom:1px solid #d4ccb2;}#c84-welcome article{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;border:1px solid #cdbd98;border-radius:10px;padding:.3em .5em;background:#fffdf6;}#c84-welcome button{font-family:inherit;font-weight:800;font-size:1.05em;line-height:1.1;min-height:0;padding:.4em;border-radius:8px;white-space:normal;}#c84-welcome .c84-save{width:100%;}#c84-welcome [role=status]{font-size:.85em;color:#9b382a;}#c84-welcome [role=status]:empty{display:none;}
+`;document.head.append(style);
+const add=(n,c)=>n?.classList.add(...c.split(' '));
+let entry,head,grid,foot,header,entryHost,threshold,home,dialog;
+function init(){
+ if(check){entry=$('co-entry');entryHost=$('co-dialog');header=$('co-header');head=entryHost.querySelector('.co-success-header');grid=entryHost.querySelector('.co-grid');foot=$('co-footer');home=$('co-home');add($('co-success'),'c84-success');add(entryHost,'c84-surface');
+  const user=document.createElement('div');user.className='c84-user';user.append($('co-identity'),$('co-account-open'));entry.prepend(user);entry.prepend(header);add(header,'c84-entry-title');add($('co-identity'),'c84-identity');add($('co-account-open'),'c84-light');add(entry.querySelector('.co-counters'),'c84-count');add(entry.querySelector('.co-actions'),'c84-actions');add($('co-return-entry'),'c84-light');add($('co-confirm'),'c84-main');
+  // Existing header visibility is maintained by offering.js; header belongs to entry only.
+  const recovery=$('co-recovery');recovery.prepend($('co-account-card'));head.firstElementChild.textContent='供養圓滿';
+ }else{entry=$('of-entry-panel');entryHost=$('offering-modal-overlay').querySelector('.offering-card');header=entry.querySelector('.of-entry-header');head=$('of-success-header');grid=$('of-result-grid');foot=$('of-result-footer');home=$('btn-rejoice-close');add(entryHost,'c84-surface');add($('leaderboard-modal-overlay').querySelector('.leaderboard-card'),'c84-surface');add(header,'c84-entry-title');add(entry.querySelector('.of-entry-user'),'c84-user');add($('of-entry-name'),'c84-identity');add($('of-profile-open'),'c84-light');add(entry.querySelector('.of-entry-count'),'c84-count');add(entry.querySelector('.of-entry-actions'),'c84-actions');add($('btn-cancel-offering'),'c84-light');add($('btn-confirm-offering'),'c84-main');head.firstElementChild.textContent='供養圓滿';}
+ add(entry,'c84-entry');add(head,'c84-head');add(grid,'c84-grid');add(foot,'c84-foot');
+ threshold=document.createElement('div');threshold.className='c84-threshold';entry.querySelector('.c84-count').append(threshold);
+ // Preserve original login and supply operations, including all existing node IDs.
+ const name=check?'check':location.pathname.includes('/green/')?'green':'learn';
+ const original=header.querySelector('strong')||header;original.textContent=({check:'歡喜驗誦',green:'長青背書',learn:'歡喜背書'})[name]+'・圓滿供養';
+ function updateThreshold(){try{const p=CombinAccount.profile();if(!p){if(threshold.textContent)threshold.textContent='';return;}const n=p.programOfferingCounts?.[name];if(n===undefined){if(threshold.textContent)threshold.textContent='';return;}const v=n<5?1:n<8?100:n<10?200:300;const t='本次供養門檻：'+(v===1?'不限枚數（至少 1 枚）':v+' 枚');if(threshold.textContent!==t)threshold.textContent=t;}catch{if(threshold.textContent)threshold.textContent='';}}
+ let frame=0;function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;updateThreshold();fit();});}
+ const mo=new MutationObserver(schedule);for(const n of [entry,entryHost,head,grid,foot,check?$('co-message'):$('leaderboard-modal-overlay')])if(n)mo.observe(n,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','class','open']});
+ // Visibility changes use inline display; watch only actual modal roots to avoid fit feedback loops.
+ if(!check)for(const n of [$('offering-modal-overlay'),$('leaderboard-modal-overlay')])mo.observe(n,{attributes:true,attributeFilter:['style']});
+ window.addEventListener('resize',schedule);document.addEventListener('fullscreenchange',schedule);document.fonts?.ready.then(schedule);schedule();
+}
+function visible(n){return n&&n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0;}
+function maxFit(n,varName,lo,hi,test){if(!visible(n))return;let a=lo,b=hi;for(let k=0;k<12;k++){const m=(a+b)/2;n.style.setProperty(varName,m+'px');if(test())a=m;else b=m;}n.style.setProperty(varName,Math.floor(a*10)/10+'px');}
+function fit(){
+ if(visible(entry)&&visible(entryHost)){
+  const h=entryHost.clientHeight,w=entryHost.clientWidth;
+  // Actual intrinsic overflow determines the maximum size, not a device-specific constant.
+  maxFit(entryHost,'--entry-size',9,Math.max(10,Math.min(h,w)/2),()=>entryHost.scrollHeight<=entryHost.clientHeight+2&&entry.scrollHeight<=entry.clientHeight+2&&entry.scrollWidth<=entry.clientWidth+2&&[...entry.querySelectorAll('button:not([hidden]),strong')].every(e=>!visible(e)||e.scrollWidth<=e.clientWidth+2));
+ }
+ if(visible(head))maxFit(head,'--header-size',5,Math.max(6,Math.min(innerHeight*.16,innerWidth)),()=>head.scrollWidth<=head.clientWidth+1&&[...head.children].every(e=>e.getBoundingClientRect().right<=head.getBoundingClientRect().right+1));
+ if(visible(grid)){
+  const measured=document.createElement('canvas').getContext('2d');
+  maxFit(grid,'--grid-size',6,Math.max(7,Math.min(grid.clientHeight,grid.clientWidth)/3),()=>{
+   for(const row of grid.querySelectorAll('.of-rank-item,.co-rank')){if(!visible(row))continue;const [a,b]=row.children;if(!a||!b)continue;const ca=getComputedStyle(a),cb=getComputedStyle(b);measured.font=`${ca.fontWeight} ${ca.fontSize} ${ca.fontFamily}`;const x=measured.measureText(a.textContent).width;measured.font=`${cb.fontWeight} ${cb.fontSize} ${cb.fontFamily}`;const y=measured.measureText(b.textContent).width; if(x+y+parseFloat(getComputedStyle(row).gap||0)>row.clientWidth+1||parseFloat(ca.fontSize)*1.08>row.clientHeight+1)return false;}
+   return [...grid.querySelectorAll('section,h2,h3,.of-stat-pair,section>p')].every(e=>e.scrollHeight<=e.clientHeight+2&&e.scrollWidth<=e.clientWidth+2);
+  });
+ }
+}
+function result(success){if(!head||!home)return; if(success){head.append(home);home.hidden=false;}else{foot.append(home);}requestAnimationFrame(fit);}
+let gatePromise,resolveGate,launch,active=false;
+const paragraphs=[
+ '本站為非營利、免費的學習服務，純粹為了協助大家歡喜背書、精進學習。',
+ '請勿輸入真實姓名、身分證字號、電話、住址等個人資料。本站僅保存虛擬福慧幣供養功能所需的帳號、暱稱與相關紀錄。',
+ '若因程式、網站維護或其他因素而無法繼續運作，本站可能暫停或終止服務，敬請體諒。',
+ '本程式由眾多善緣和合而成，承蒙一群善友無私護持、用心陪伴學習，共同成辦師長志業。願以此微薄之力，讓更多人歡喜背書、親近經典、增長福慧。',
+ '感恩所有無私分享知識與技術的開發者，感恩科技進步所帶來的便利，也感恩每一位參與測試與提供建議的善友。'
+];
+function welcome(){if(!dialog){dialog=document.createElement('dialog');dialog.id='c84-welcome';dialog.setAttribute('aria-label','初次使用');dialog.innerHTML='<div class="c84-welcome-inner"><button type="button" class="c84-main c84-save">儲存我的個人帳號卡</button><h1>歡喜背書・初次使用</h1><div class="c84-actions"><button type="button" class="c84-light" data-mode="register">建立新帳號</button><button type="button" class="c84-light" data-mode="login">登入原有帳號</button></div><article></article><div role="status"></div></div>';for(const text of paragraphs){const p=document.createElement('p');p.textContent=text;dialog.querySelector('article').append(p);}dialog.querySelector('.c84-save').onclick=()=>{try{const p=CombinAccount.profile();if(p)CombinAccount.showCard(p);else dialog.querySelector('[role=status]').textContent='請先建立或登入帳號，再儲存個人帳號卡。';}catch(e){dialog.querySelector('[role=status]').textContent=e.message;}};for(const b of dialog.querySelectorAll('[data-mode]'))b.onclick=()=>{dialog.close();try{launch(b.dataset.mode);}catch(e){welcome();dialog.querySelector('[role=status]').textContent=e.message;}};dialog.addEventListener('cancel',e=>e.preventDefault());document.body.append(dialog);}
+ if(!dialog.open)dialog.showModal();const fitWelcome=()=>maxFit(dialog,'--welcome-size',10,Math.max(11,Math.min(dialog.clientHeight,dialog.clientWidth)/3),()=>dialog.scrollHeight<=dialog.clientHeight+1&&dialog.scrollWidth<=dialog.clientWidth+1);requestAnimationFrame(fitWelcome);if(!dialog._resize){dialog._resize=fitWelcome;window.addEventListener('resize',fitWelcome);} }
+async function waitGuide(){const g=$('entry-guide'),r=$('entry-rotate');if(!g&&!r)return;while((g&&!g.hidden)||(r&&!r.hidden))await new Promise(resolve=>setTimeout(resolve,200));}
+async function begin(){await waitGuide();try{await CombinAccount.ready();if(CombinAccount.profile()&&!CombinAccount.hasConflict()){resolveGate(true);return;}active=true;welcome();}catch(e){active=true;welcome();dialog.querySelector('[role=status]').textContent='帳號備份尚未確認：'+e.message+'。請勿清除網站資料。';}}
+function gate(fn){if(gatePromise)return gatePromise;launch=fn;gatePromise=new Promise(resolve=>{resolveGate=resolve;});void begin();return gatePromise;}
+async function complete(){if(!active)return;try{await CombinAccount.flushBackup();if(!CombinAccount.profile()||CombinAccount.hasConflict())throw Error('帳號尚未確認');active=false;if(dialog?.open)dialog.close();resolveGate(true);}catch(e){welcome();dialog.querySelector('[role=status]').textContent=e.message;}}
+async function back(){try{if(CombinAccount.profile()&&!CombinAccount.hasConflict()){await complete();return;}}catch{}welcome();}
+window.CombinOfferingUI={gate,complete,back,pending:()=>active,result};init();
+})();

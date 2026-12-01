@@ -37,7 +37,7 @@
   </script>
 
   <script src="../shared-offline-client.js"></script>
-  <script src="../shared-account.js?v=0208"></script>
+  <script src="../shared-account.js?v=02084"></script><script src="../shared-offering-ui.js?v=02084" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
@@ -1296,14 +1296,14 @@
         <div class="of-profile-tabs"><button id="of-mode-register" class="of-light-btn">建立新帳號</button><button id="of-mode-login" class="of-light-btn">已有帳號／登入</button><button id="of-new-short" class="of-light-btn" hidden>改用新帳號</button></div>
         <div id="of-register-fields" class="of-profile-fields">
           <label>精進暱稱<input id="input-user-name" type="text" maxlength="24" placeholder="歡喜行者" autocomplete="nickname"></label>
-          <label>真實班級<input id="input-class-id" type="text" maxlength="40" placeholder="廣論301班" autocomplete="off"></label>
+          <label>學習班級（可用代稱）<input id="input-class-id" type="text" maxlength="40" placeholder="廣論301班" autocomplete="off"></label>
           <label class="of-consent-label"><input id="of-consent" type="checkbox" checked>同意在全球精進榜顯示暱稱及班級</label>
         </div>
         <div id="of-login-fields" class="of-profile-fields" hidden>
           <label>個人 ID<input id="of-login-id" type="text" maxlength="14" autocapitalize="characters" autocomplete="off" placeholder="BS＋6位數字"></label>
           <label>密碼<input id="of-login-secret" type="password" maxlength="32" autocomplete="current-password" autocapitalize="characters" spellcheck="false" placeholder="6位英數密碼"></label>
         </div>
-        <div id="of-recovery" class="of-recovery" hidden><span id="of-recovery-label"></span><strong id="of-recovery-code"></strong><div class="of-secret-actions"><button id="of-show-secret" class="of-light-btn" type="button">顯示密碼</button><button id="of-copy-recovery" class="of-light-btn" type="button">複製帳號及密碼</button><button id="of-account-card" class="of-light-btn" type="button">儲存我的個人帳號卡</button></div></div>
+        <div id="of-recovery" class="of-recovery" hidden><button id="of-account-card" class="of-light-btn" type="button">儲存我的個人帳號卡</button><span id="of-recovery-label"></span><strong id="of-recovery-code"></strong><div class="of-secret-actions"><button id="of-show-secret" class="of-light-btn" type="button">顯示密碼</button><button id="of-copy-recovery" class="of-light-btn" type="button">複製帳號及密碼</button></div></div>
         <div id="of-profile-hint" class="of-profile-hint" role="status"></div>
         <div class="of-profile-actions"><button id="of-profile-back" class="of-light-btn">返回</button><button id="of-profile-save" class="of-main-btn">確認建立</button></div>
       </div>
@@ -1986,6 +1986,7 @@
 
     function requestFullscreenMode() {
       const elem = document.documentElement;
+      if(document.fullscreenElement||document.webkitFullscreenElement)return;
       if (elem.requestFullscreen) {
         elem.requestFullscreen().catch(() => {});
       } else if (elem.webkitRequestFullscreen) {
@@ -4756,7 +4757,7 @@ async function handleOfferingClick() {
 }
 function ofShowProfile(mode) {
   if(offeringBusy) return;
-  const s=ofRead(); if(mode==='register'&&(s.profile||CombinAccount.hasConflict()))mode=s.profile?'edit':'login'; offeringProfileMode=mode;
+  const s=ofRead(); if(mode==='register'&&(s.profile||CombinAccount.hasConflict()))mode=s.profile?'edit':'login'; offeringProfileMode=mode;ofEl('of-profile-back').textContent='返回';
   ofEl('of-entry-panel').hidden=true; ofEl('of-profile-panel').hidden=false;
   ofEl('of-register-fields').hidden=mode==='login';
   ofEl('of-login-fields').hidden=mode!=='login';
@@ -4780,7 +4781,7 @@ function ofRevealRecovery(p,created) {
   ofSetText('of-recovery-code',created?p.secret:'•'.repeat(p.secret.length));
   ofEl('of-show-secret').textContent=created?'隱藏密碼':'顯示密碼';
   ofSetText('of-recovery-label',(created?'帳號已建立！請儲存個人帳號卡':'更換手機時使用 ID 與密碼登入')+'：'+p.id);
-  if(created){ofEl('of-profile-save').hidden=true;ofEl('of-register-fields').hidden=true;ofEl('of-mode-register').hidden=true;ofEl('of-mode-login').hidden=true;ofEl('of-profile-back').textContent='返回';}
+  if(created){ofEl('of-profile-save').hidden=true;ofEl('of-register-fields').hidden=true;ofEl('of-mode-register').hidden=true;ofEl('of-mode-login').hidden=true;ofEl('of-profile-back').textContent=window.CombinOfferingUI?.pending()?'已儲存，開始下載':'返回';}
 }
 function ofSaveProfile(){if(offeringBusy)return;return CombinAccount.actionLock(ofSaveProfileLocked).catch(e=>ofSetText('of-profile-hint',e.message||'帳號處理失敗'));}
 async function ofSaveProfileLocked() {
@@ -4798,7 +4799,7 @@ async function ofSaveProfileLocked() {
       req={action:'login',...cred};
     } else {
       const nickname=inputUserName.value.trim(),className=inputClassId.value.trim(),consent=ofEl('of-consent').checked;
-      if(!nickname||!className||nickname.length>24||className.length>40)throw new Error('請填寫精進暱稱及真實班級');
+      if(!nickname||!className||nickname.length>24||className.length>40)throw new Error('請填寫精進暱稱及學習班級（可用代稱）');
       if(mode==='edit') {cred={id:s.profile.id,secret:s.profile.secret};req={action:'update',...cred,nickname,className,consent};}
       else {
         CombinAccount.assertRegister();
@@ -4814,16 +4815,16 @@ async function ofSaveProfileLocked() {
     const data=await ofRequest(req);
     if(!data.success||!data.profile){ofSetText('of-profile-hint',data.code==='rate'?'登入錯誤次數過多，請稍後再試':data.code==='auth'?'帳號或密碼不正確':data.code==='collision'?'ID 建立衝突，請重新開啟設定':'暫時無法處理帳號，請稍後再試');if(data.code==='collision'&&mode==='register'){s=ofRead();s.draft=null;ofWrite(s);}return;}
     s=await ofStateLock(()=>{const latest=ofRead();if(latest.profile&&latest.profile.id!==cred.id)throw new Error('account_changed');latest.profile={...data.profile,secret:cred.secret,count:Math.max(Number(data.profile.count||0),Number(latest.profile?.count||0))};latest.draft=null;ofWrite(latest);return latest;});
-    ofRefreshEntry();ofSetText('of-profile-hint',mode==='edit'?'個人資料已更新':'帳號已確認');
+    await CombinAccount.flushBackup();ofRefreshEntry();ofSetText('of-profile-hint',mode==='edit'?'個人資料已更新':'帳號已確認');
     if(mode==='register'){ofRevealRecovery(s.profile,true);ofSetText('of-profile-hint',CombinAccount.warning);try{CombinAccount.showCard(s.profile);}catch(e){ofSetText('of-profile-hint',CombinAccount.warning+' 可按儲存帳號卡重試。');}}
-    else {ofEl('of-profile-panel').hidden=true;ofEl('of-entry-panel').hidden=false;}
+    else {ofEl('of-profile-panel').hidden=true;ofEl('of-entry-panel').hidden=false;if(window.CombinOfferingUI?.pending()){offeringOverlay.style.display='none';await CombinOfferingUI.complete();}}
   }catch(e){ofSetText('of-profile-hint','帳號連線或保存未完成，請稍後再試');}
   finally{ofSetBusy(false);}
 }
 function ofShowResult(kind,opts={}) {
   const s=ofRead(), success=kind==='success';
   ofEl('of-success-header').hidden=!success;ofEl('of-result-simple').hidden=success;ofEl('of-result-grid').hidden=!success;
-  ofSetText('of-result-status','');ofEl('btn-rejoice-close').textContent=success?'返回首頁':'返回';
+  ofSetText('of-result-status','');ofEl('btn-rejoice-close').textContent=success?'返回首頁':'返回';CombinOfferingUI.result(success);
   if(success){const p=opts.personal||{},g=opts.ranking,scoped=g?.scope==='classic';
     ofSetText('of-classic-title',scoped?g.classicName:(scriptureData.find(x=>x.type==='title')?.text||CURRENT_CLASSIC_ID));
     const amount=opts.creditedCoins;ofSetText('of-stat-session',Number.isSafeInteger(amount)?ofFmt(amount):'—');
@@ -4918,7 +4919,7 @@ ofEl('of-new-short').addEventListener('click',()=>CombinAccount.actionLock(async
   }catch(e){ofSetText('of-profile-hint',e.message||'無法切換帳號，請稍後再試');}
 }).catch(e=>ofSetText('of-profile-hint',e.message||'無法切換帳號')));
 ofEl('of-profile-save').addEventListener('click',ofSaveProfile);
-ofEl('of-profile-back').addEventListener('click',()=>{if(offeringBusy)return;ofEl('of-profile-panel').hidden=true;ofEl('of-entry-panel').hidden=false;ofRefreshEntry();});
+ofEl('of-profile-back').addEventListener('click',()=>{if(offeringBusy)return;if(window.CombinOfferingUI?.pending()){offeringOverlay.style.display='none';void CombinOfferingUI.back();return;}ofEl('of-profile-panel').hidden=true;ofEl('of-entry-panel').hidden=false;ofRefreshEntry();});
 ofEl('of-show-secret').addEventListener('click',()=>{const p=ofRead().profile;if(!p)return;const showing=ofEl('of-recovery-code').textContent===p.secret;ofSetText('of-recovery-code',showing?'•'.repeat(p.secret.length):p.secret);ofEl('of-show-secret').textContent=showing?'顯示密碼':'隱藏密碼';});
 ofEl('of-account-card').addEventListener('click',()=>{if(offeringBusy)return;try{CombinAccount.showCard(ofRead().profile);}catch(e){ofSetText('of-profile-hint',e.message||'無法製作帳號卡');}});
 ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().profile;if(!p)return;try{await navigator.clipboard.writeText('ID：'+p.id+'\n密碼：'+p.secret);ofSetText('of-profile-hint','已複製，請妥善保存');}catch(e){ofSetText('of-profile-hint','請手動記下 ID 與密碼');}});
@@ -5697,7 +5698,7 @@ async function combinDownloadAll(){
       companionOverlay.classList.add('active');
 
       handleOrientationCheck();
-      /* COMBIN V02.6 */ void window.CombinOffline?.prepareAll(CURRENT_CLASSIC_ID);
+      /* COMBIN V02.6 / V02.8.4: account before unified download */ await CombinOfferingUI.gate(mode=>{offeringOverlay.style.display='flex';ofShowProfile(mode);});void window.CombinOffline?.prepareAll(CURRENT_CLASSIC_ID);
     });
   </script>
   <!-- OF05：沿用 OF04，僅改善比對閃爍與自讀聲控靈敏度 -->

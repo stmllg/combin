@@ -7,7 +7,7 @@ const publicCache='combin-shared-public-assets-v1',shellCache='combin-shared-pro
 const line=/\bLine\//i.test(navigator.userAgent);
 const can=!line&&'serviceWorker'in navigator&&'caches'in window;
 const lib=['https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js','https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.worker.min.js','https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'];
-const rootShell=['index.html','manifest.webmanifest','entry-sw.js','shared-offline-client.js','shared-offline-worker.js','shared-account.js'];
+const rootShell=['index.html','manifest.webmanifest','entry-sw.js','shared-offline-client.js','shared-offline-worker.js','shared-account.js','shared-offering-ui.js'];
 const modelShell=['speech_models/model-loader-worker.js','speech_models/model-manager.js','speech_models/model-manifest.json'];
 const checkShell=['check/index.html','check/ui.css','check/android.css','check/apple.css','check/platform.js','check/recite-core.js','classic-discovery.js','check/app.js','check/offering.js','check/offering.css','check/panel.js','check/worker.js','check/pcm-worklet.js','check/aspiration.webp','check/pinyin.json','check/icon.svg','check/manifest.webmanifest'];
 const greenShell=['green/green_index.html','green/green_manifest.webmanifest','green/green-sw.js','shared-offline-client.js','shared-offline-worker.js','shared-account.js'];
@@ -114,13 +114,13 @@ function ensureModel(progress=()=>{},force=false){
 function backgroundModel(){if(!can)return Promise.resolve(false);if(modelVerified)return Promise.resolve(true);if(modelJob)return modelJob.catch(()=>false);return ensureModel().catch(()=>{if(navigator.onLine!==false&&modelRetryCount<2){modelRetryCount++;clearTimeout(modelRetryTimer);modelRetryTimer=setTimeout(backgroundModel,15000*modelRetryCount);}return false;});}
 function modelFailed(reason){modelVerified=false;modelNotice('語音辨識尚未就緒：'+String(reason||'初始化失敗'),'error');}
 function modelReady(){modelVerified=true;modelRetryCount=0;clearTimeout(modelRetryTimer);modelNotice('語音模型已就緒','ready');}
-window.addEventListener('online',()=>{modelRetryCount=0;void waitGuide().then(backgroundModel);});
+let preparationRequested=false;window.addEventListener('online',()=>{if(!preparationRequested)return;modelRetryCount=0;void waitGuide().then(backgroundModel);});
 window.CombinOffline.waitModelProbe=()=>modelJob?modelJob.catch(()=>false):Promise.resolve();
 window.CombinOffline.modelFailed=modelFailed;window.CombinOffline.modelReady=modelReady;
 function showPanel(){const panel=document.createElement('div');panel.id='combin-first-prepare';panel.style.cssText='position:fixed;inset:0;z-index:2147482999;background:#141d2e;color:#fff;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;font-family:system-ui,sans-serif';panel.innerHTML='<div style="width:min(96%,850px);max-height:100%;overflow:auto;text-align:center"><h2 style="color:#efc36e;font-size:clamp(24px,5vw,44px);margin:0 0 12px">首次學習準備</h2><div data-status role="status" style="font-size:clamp(18px,4vw,30px);overflow-wrap:anywhere">正在準備離線學習資源</div><progress style="width:95%;height:24px;margin:16px 0" value="0" max="1"></progress><div style="font-size:clamp(16px,3vw,24px)">下載完成後，即可離線學習。</div><div data-errors hidden style="text-align:left;font-size:clamp(14px,2.5vw,20px);white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto;margin:8px 0;color:#ffd79a"></div><button data-retry hidden style="font-size:22px;margin:12px;padding:10px">重新下載</button><button data-continue hidden style="font-size:22px;margin:12px;padding:10px">先進入程式</button></div>';document.body.append(panel);return panel;}
 function waitGuide(){return new Promise(ok=>{const check=()=>{const blocked=['entry-guide','entry-rotate'].some(id=>{const el=document.getElementById(id);return el&&!el.hidden&&getComputedStyle(el).display!=='none';});if(blocked)return;observer.disconnect();ok();};const observer=new MutationObserver(check);observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','style','class']});check();});}
 const unifiedJobs=new Map();let unifiedTail=Promise.resolve();
-function prepareAll(id){if(!can||!safeName(id))return Promise.resolve(false);if(unifiedJobs.has(id))return unifiedJobs.get(id);
+function prepareAll(id){preparationRequested=true;if(!can||!safeName(id))return Promise.resolve(false);if(unifiedJobs.has(id))return unifiedJobs.get(id);
  const run=async()=>{await waitGuide();if(!await ready)return false;
  const task=async()=>{let files=null;try{files=await plans(id);}catch{};
  if(files){const hits=await Promise.all(files.map(present));if(hits.every(Boolean)&&await pdfState(id).catch(()=>false))return backgroundModel();}

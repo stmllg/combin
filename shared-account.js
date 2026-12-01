@@ -194,7 +194,7 @@
     function download(){const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();status.textContent='已送出圖片儲存要求，請確認相簿或下載資料夾內有帳號卡。';}
     save.addEventListener('click',async()=>{try{const file=typeof File==='function'?new File([blob],filename,{type:'image/png'}):null;if(file&&navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});status.textContent='請確認已儲存至相簿或檔案，勿分享給其他人。';}else download();}catch(e){if(e.name==='AbortError'){status.textContent='尚未儲存，您可以再次按下儲存或長按圖片。';}else download();}});
     const dispose=()=>{img.removeAttribute('src');dialog.remove();};close.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',dispose,{once:true});
-    actions.append(save,close);dialog.append(title,img,warning,actions,status);(document.fullscreenElement||document.body).append(dialog);dialog.showModal();
+    actions.append(close);dialog.append(save,title,img,warning,actions,status);save.style.width="100%";(document.fullscreenElement||document.body).append(dialog);dialog.showModal();
   }
-  g.CombinAccount={ready:ensureReady,flushBackup,backupStatus:()=>({...backupStatus}),explicitReset,ledger,writeLedger,stateLock,actionLock,assertRegister,assertLogin,assertCanSwitch,showCard,warning:WARNING,hasConflict:()=>!!identity().conflict};
+  g.CombinAccount={profile:()=>identity().profile,ready:ensureReady,flushBackup,backupStatus:()=>({...backupStatus}),explicitReset,ledger,writeLedger,stateLock,actionLock,assertRegister,assertLogin,assertCanSwitch,showCard,warning:WARNING,hasConflict:()=>!!identity().conflict};
 })(window);
