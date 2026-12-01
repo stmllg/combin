@@ -4910,7 +4910,10 @@ async function splitPrepare291Original(send){
     // V3.0: normal offers authenticate and read the authoritative ledger in the offer request itself.
     // Legacy/incomplete profiles and mixed frozen receipts still require the original reconciliation.
     const counts=p.programOfferingCounts;
-    if(!mixed.length&&ofValidCredentials(p.id,p.secret)&&p.splitOffering===true&&p.offeringUIVersion===20&&p.sourceCounts&&counts&&['learn','check','green'].every(k=>Number.isSafeInteger(counts[k])&&counts[k]>=0))return s;
+    // V3.0.1: a locally blocked positive balance may reflect an outdated demo role or count.
+    const pending=ofPending(s);
+    const needsRoleCheck=p.demo!==true&&pending>0&&pending<ofTarget(s)&&!s.frozen.some(splitBatchOwn);
+    if(!needsRoleCheck&&typeof p.demo==='boolean'&&!mixed.length&&ofValidCredentials(p.id,p.secret)&&p.splitOffering===true&&p.offeringUIVersion===20&&p.sourceCounts&&counts&&['learn','check','green'].every(k=>Number.isSafeInteger(counts[k])&&counts[k]>=0))return s;
     const d=await send({action:'login',id:p.id,secret:p.secret,receiptIds:mixed.map(b=>b.id)});
     if(!d.success||!d.profile||d.profile.splitOffering!==true||d.profile.offeringUIVersion!==20||!d.profile.sourceCounts||!Array.isArray(d.accepted))throw Error('請先更新共用供養雲端程式，或重新確認帳號；福慧幣仍保留。');
     s=ofRead();if(s.profile?.id!==p.id)throw Error('帳號已變更');
@@ -4968,7 +4971,7 @@ const ofDiag291=(()=>{
  function run(label,fn){const r=active,t=clock();if(!r)return fn();stamp(r,label+' 開始');let p;try{p=fn();}catch(e){stamp(r,label+' 異常',t);throw e;}return Promise.resolve(p).then(v=>{stamp(r,label+' 結束',t);return v;},e=>{stamp(r,label+' 異常',t);throw e;});}
  function request(payload,fn){const r=active,t=clock();const a=['login','offer','rank'].includes(payload.action)?payload.action:'other';if(!r)return fn(null);const label='網路 '+a;stamp(r,label+' 開始');const ctx={mark:(s,extra)=>stamp(r,label+' '+s,t,extra)};return fn(ctx).then(v=>{ctx.mark('完成',{success:v?.success===true,has_ranking:!!v?.ranking});const d=v?.cloud_diagnostic;if(['V3.0','V02.8.9.2'].includes(d?.version)&&Array.isArray(d.events)){ctx.mark('雲端分段計時',{cloud_version:d.version,cloud_total_ms:d.total_ms,cloud_events:d.events.map(e=>({stage:String(e.stage),at_ms:Number(e.at_ms),duration_ms:Number(e.duration_ms)})),client_minus_cloud_ms:Math.round(clock()-t)-Number(d.total_ms)});}else{ctx.mark('雲端計時未回傳');}return v;},e=>{ctx.mark('異常',{aborted:e?.name==='AbortError'});throw e;});}
  function display(kind,fn){const r=active,t=clock();stamp(r,'結果畫面開始',undefined,{kind});try{return fn();}finally{stamp(r,'結果 DOM 完成',t);if(r)requestAnimationFrame(()=>requestAnimationFrame(()=>stamp(r,'結果畫面繪製機會',t)));install();}}
- function report(){return JSON.stringify({version:'V3.0',program:'green',unit:'ms',sessions:history.map(({start,...r})=>r)},null,2);}
+ function report(){return JSON.stringify({version:'V3.0.1',program:'green',unit:'ms',sessions:history.map(({start,...r})=>r)},null,2);}
  function show(){const d=document.createElement('dialog');d.style.cssText='width:min(90vw,720px);max-height:85vh;padding:16px;background:white;color:#173c28;border:2px solid #397b48;border-radius:12px;z-index:2147483647';const title=document.createElement('h2');title.textContent='供養耗時檢測報告';const ta=document.createElement('textarea');ta.readOnly=true;ta.value=report();ta.style.cssText='display:block;width:100%;height:40vh;font-size:16px;box-sizing:border-box';const info=document.createElement('p');info.textContent='可下載 TXT 或複製內容交給檢查人員。';const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='font-size:20px;padding:10px;margin:4px';b.onclick=fn;return b;};d.append(title,info,ta,btn('下載檢測 TXT',()=>{const u=URL.createObjectURL(new Blob([report()],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='COMBIN_供養檢測_green_'+Date.now()+'.txt';d.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}),btn('複製報告',async()=>{try{await navigator.clipboard.writeText(report());info.textContent='已複製';}catch(_){ta.focus();ta.select();info.textContent='請長按選取文字後複製';}}),btn('關閉',()=>d.close()));d.addEventListener('close',()=>d.remove());(document.fullscreenElement||document.body).append(d);d.showModal();}
  function install(){try{for(const id of ["btn-confirm-offering","btn-rejoice-close"]){const target=document.getElementById(id);if(!target||!target.parentElement||target.parentElement.querySelector('[data-ofdiag291]'))continue;const b=document.createElement('button');b.type='button';b.dataset.ofdiag291='1';b.textContent='匯出耗時檢測';b.style.cssText='background:#d9ecff;color:#174b70;border:1px solid #174b70;border-radius:8px;padding:6px 10px;font-size:clamp(14px,3vh,20px);font-weight:bold';b.onclick=show;target.parentElement.append(b);}}catch(_){} }
  return {begin,finish,run,request,display,install};
@@ -5131,12 +5134,12 @@ async function ofConfirmLocked() {
   if(offeringBusy)return;
   ofSetBusy(true);let attempt,ackSaved=false;
   try {
-    if(ofPending()<=0){ofSetText('of-entry-hint','目前尚無待供養福慧幣，請繼續精進。');ofSetBusy(false);return;}
+    if(ofPending()<=0&&ofRead().profile?.demo!==true){ofSetText('of-entry-hint','目前尚無待供養福慧幣，請繼續精進。');ofSetBusy(false);return;}
     await splitPrepare(ofRequest);
     attempt=await ofStateLock(()=>{
       let s=ofRead();if(!s.profile)return {kind:'profile'};
       s=ofMergeJournal(s);if(s.frozen.some(splitMixed))throw Error("舊混合供養批次尚待管理者查核，請勿清除網站資料。");const n=ofTotal(s.pending.filter(splitOwn))+s.frozen.filter(splitBatchOwn).reduce((a,b)=>a+ofTotal(b.rows),0),session=Number(s.session[ofSessionKey(OFFERING_SCOPE)]||0),target=ofTarget(s);
-      if(!n)return{kind:'empty'};if(n<target&&!s.profile.demo&&!s.frozen.some(splitBatchOwn))return{kind:'below'};
+      if(!n&&s.profile.demo!==true)return{kind:'empty'};if(n<target&&!s.profile.demo&&!s.frozen.some(splitBatchOwn))return{kind:'below'};
       const batches=splitFreeze(s);
       // 若另一頁剛好新增逐次日誌，會保留至下一次，不會被這次確認清除。
       if(!batches.length&&!s.profile.demo)return{kind:'below'};
@@ -5155,7 +5158,7 @@ async function ofConfirmLocked() {
     const accepted=new Set(data.accepted.filter(id=>ids.includes(id)));
     try{await ofStateLock(()=>{const s=ofRead();if(s.profile?.id!==profile.id)throw new Error('account_changed');for(const b of s.frozen.filter(b=>accepted.has(b.id)))for(const r of b.rows){const k=ofSessionKey(r);s.session[k]=Math.max(0,Number(s.session[k]||0)-r.coins);}s.frozen=s.frozen.filter(b=>!accepted.has(b.id));s.profile={...data.profile,secret:profile.secret,count:Math.max(Number(s.profile.count||0),Number(data.profile.count||0))};ofWrite(s);});ackSaved=true;}
     catch(e){ofSetText('of-entry-hint','手機儲存異常，待傳紀錄未清除；下次仍可安全確認');return;}
-    if(data.status==='below'){ofShowResult('below');return;}
+    if(data.status==='below'){if(!ids.length){ofRefreshEntry();ofSetText('of-entry-hint','目前尚無待供養福慧幣，請繼續精進。');return;}ofShowResult('below');return;}
     if(data.status!=='ok'||accepted.size!==ids.length)throw new Error('unconfirmed');
     // Acknowledged ledger is already saved; a ranking failure must never resubmit coins.
     ofShowResult('success',{creditedCoins:data.creditedCoins,previouslyAccepted:data.previouslyAccepted,personal:data.personal,ranking:data.ranking,demoView:data.demoView===true});
