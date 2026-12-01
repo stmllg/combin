@@ -1181,9 +1181,18 @@
 #entry-guide #guide-install-steps[hidden],#entry-guide button[hidden]{display:none!important;}
 #entry-guide #guide-confirm-installed,#entry-guide #guide-reinstall,#entry-guide #guide-continue{font-size:1em;line-height:1.22;padding:.3em .45em;margin:.18em 0;min-height:36px;}
 #entry-guide #guide-continue{background:#26364d;}
-</style></head>
+</style><style>
+/* V02.3: full-screen auto-fit guide; inline original app icon. */
+#entry-guide{box-sizing:border-box;}
+#entry-guide .guide-inline-app{display:inline-block;width:1.8em;height:1.8em;object-fit:contain;vertical-align:middle;border-radius:22%;}
+#entry-guide button.guide-inline-close{display:inline-block;width:auto;min-height:0;padding:0;margin:0;background:transparent;border:0;vertical-align:middle;line-height:0;font:inherit;}
+#entry-guide .guide-first-use{color:#fff;font-weight:800;}
+#entry-guide #guide-install-steps{display:flex;flex-direction:column;flex:1;justify-content:space-around;min-width:0;}
+#entry-guide article.guide-measuring #guide-install-steps{flex:none;justify-content:flex-start;}
+</style>
+</head>
 <body>
-<section id="entry-guide" hidden aria-label="手機開啟說明"><article><div class="guide-page" data-page="1"><h2>LINE 內建瀏覽器</h2><p class="guide-reminder"><strong>已經有向日葵？</strong> 請回到手機主畫面，直接開啟原有向日葵，不必再次安裝。</p><p>還沒有向日葵，請依下列方式設定：</p><div class="guide-row"><p>請按手機最右下角白底的三點</p><svg class="guide-symbol guide-dots" viewBox="0 0 30 44" aria-label="直式三點"><rect width="30" height="44" rx="5" fill="white"/><circle cx="15" cy="10" r="4.8" fill="black"/><circle cx="15" cy="22" r="4.8" fill="black"/><circle cx="15" cy="34" r="4.8" fill="black"/></svg></div><h2>蘋果手機</h2><p>選擇「<strong>在瀏覽器開啟</strong>」。</p><hr><h2>其他牌手機</h2><p>選擇「<strong>以預設瀏覽器開啟</strong>」。</p></div><div class="guide-page" data-page="2" hidden><p class="guide-reminder"><strong>已有向日葵，請直接從主畫面開啟，不必重複安裝。</strong></p><div id="guide-install-steps"><h2>蘋果手機</h2><div class="guide-row"><svg class="guide-symbol guide-share" viewBox="0 0 48 54" aria-label="分享圖示"><path d="M14 21 H6 V49 H42 V21 H34 M24 34 V4 M12 16 L24 4 L36 16" stroke="white" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><p>點選分享圖示，向上滑找到「<strong>加入主畫面</strong>」。</p></div><hr><h2>其他牌手機</h2><div class="guide-row"><svg class="guide-symbol guide-dots" viewBox="0 0 30 44" aria-label="直式三點"><rect width="30" height="44" rx="5" fill="white"/><circle cx="15" cy="10" r="4.8" fill="black"/><circle cx="15" cy="22" r="4.8" fill="black"/><circle cx="15" cy="34" r="4.8" fill="black"/></svg><p>再按右下角三點，看見「<strong>新增頁面至</strong>」，再選「主螢幕」。若顯示「安裝網頁應用程式」或「加入主畫面」，亦可依提示操作。</p></div></div><hr><div class="guide-row guide-final"><button class="guide-app guide-icon-close" id="entry-guide-close" type="button" aria-label="關閉手機引導，進入長青背書"><img src="../icon-180.png" alt="兩朵黃色向日葵"></button><p>手機主畫面找黃色向日葵開啟程式</p></div><button id="guide-confirm-installed" type="button">已建立向日葵，進入程式</button><button id="guide-reinstall" type="button" hidden>沒有向日葵，重新設定</button><button id="guide-continue" type="button">暫不設定，進入程式</button></div></article></section><section id="entry-rotate" hidden aria-label="手機橫放提醒"><div class="phone-shape" aria-hidden="true"></div><h1>請將手機橫放</h1><p>靜心進入經文天地 ｜ 以獲最佳誦讀視野</p></section>
+<section id="entry-guide" hidden aria-label="手機開啟說明"><article><div class="guide-page" data-page="1"><h2>LINE 內建瀏覽器</h2><p class="guide-reminder"><strong>已有向日葵 APP <img class="guide-inline-app" src="../icon-180.png" alt="向日葵 APP 圖示"></strong>，不用再安裝，請到主螢幕按向日葵開始背書。</p><p class="guide-first-use">第一次使用：請依下列安裝。</p><div class="guide-row"><p>請按手機最右下角白底的三點</p><svg class="guide-symbol guide-dots" viewBox="0 0 30 44" aria-label="直式三點"><rect width="30" height="44" rx="5" fill="white"/><circle cx="15" cy="10" r="4.8" fill="black"/><circle cx="15" cy="22" r="4.8" fill="black"/><circle cx="15" cy="34" r="4.8" fill="black"/></svg></div><h2>蘋果手機</h2><p>選擇「<strong>在瀏覽器開啟</strong>」。</p><hr><h2>其他牌手機</h2><p>選擇「<strong>以預設瀏覽器開啟</strong>」。</p></div><div class="guide-page" data-page="2" hidden><p class="guide-reminder"><strong>已有向日葵 APP <button id="entry-guide-close" class="guide-inline-close" type="button" aria-label="關閉設定說明，進入程式" title="關閉設定說明"><img class="guide-inline-app" src="../icon-180.png" alt="向日葵 APP 圖示"></button></strong>，不用再安裝，請到主螢幕按向日葵開始背書。</p><p class="guide-first-use">第一次使用：請依下列安裝。</p><div id="guide-install-steps"><h2>蘋果手機</h2><div class="guide-row"><svg class="guide-symbol guide-share" viewBox="0 0 48 54" aria-label="分享圖示"><path d="M14 21 H6 V49 H42 V21 H34 M24 34 V4 M12 16 L24 4 L36 16" stroke="white" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><p>點選分享圖示，向上滑找到「<strong>加入主螢幕</strong>」。</p></div><hr><h2>其他牌手機</h2><div class="guide-row"><svg class="guide-symbol guide-dots" viewBox="0 0 30 44" aria-label="直式三點"><rect width="30" height="44" rx="5" fill="white"/><circle cx="15" cy="10" r="4.8" fill="black"/><circle cx="15" cy="22" r="4.8" fill="black"/><circle cx="15" cy="34" r="4.8" fill="black"/></svg><p>再按右下角三點，看見「<strong>新增頁面至</strong>」，再選「主螢幕」。</p></div></div></div></article></section><section id="entry-rotate" hidden aria-label="手機橫放提醒"><div class="phone-shape" aria-hidden="true"></div><h1>請將手機橫放</h1><p>靜心進入經文天地 ｜ 以獲最佳誦讀視野</p></section>
 <script>
 (function(){
 const entryLine=/\bLine\//i.test(navigator.userAgent),entryMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1234,12 +1243,8 @@ let initial=entryMobile&&!entryLine&&!entryStandalone&&entryOrientation.matches;
 function layout(){
   const show=(entryLine&&!entryStandalone)||manual||initial,portrait=entryMobile&&entryOrientation.matches;
   const page=entryLine&&!entryStandalone?1:2;
-  const reminderOnly=installedConfirmed&&!manual;
   guide.hidden=!show;
   guide.querySelectorAll('.guide-page').forEach(el=>el.hidden=Number(el.dataset.page)!==page);
-  document.getElementById('guide-install-steps').hidden=reminderOnly;
-  document.getElementById('guide-confirm-installed').hidden=reminderOnly;
-  document.getElementById('guide-reinstall').hidden=!reminderOnly;
   rotate.hidden=show||!portrait;
   if(show)scheduleGuideFit();
 }
@@ -1249,9 +1254,6 @@ function openSetup(){if(entryLine&&!entryStandalone)return;manual=true;layout();
 if(entryOrientation.addEventListener)entryOrientation.addEventListener('change',layout);else entryOrientation.addListener(layout);
 window.addEventListener('resize',layout);
 guideClose.onclick=dismiss;
-document.getElementById('guide-continue').onclick=dismiss;
-document.getElementById('guide-confirm-installed').onclick=()=>{rememberInstalled();dismiss();};
-document.getElementById('guide-reinstall').onclick=()=>{forgetInstalled();openSetup();};
 window.addEventListener('appinstalled',()=>{rememberInstalled();layout();});
 window.greenShowGuide=openSetup;
 if(new URLSearchParams(location.search).get('setup')==='1'&&!entryLine)manual=true;
