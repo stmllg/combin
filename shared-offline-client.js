@@ -1,4 +1,4 @@
-/* COMBIN V02.6.1: first-download error diagnostics. COMBIN: public asset cache coordination. No credentials or private ledger data. */
+/* COMBIN V02.6.2: first-download error diagnostics; 21 companion cards. COMBIN: public asset cache coordination. No credentials or private ledger data. */
 (()=>{
 'use strict';
 const base=new URL('./',document.currentScript.src), loc=new URL(location.href), rel=loc.pathname.slice(base.pathname.length), group=rel.startsWith('green/')?'green':rel.startsWith('learn/')?'learn':rel.startsWith('check/')?'check':'root';
@@ -62,7 +62,7 @@ async function plans(id){
  const first=Number(/^bg_(\d+)\.webp$/.exec(bg?.first||'')?.[1]),last=Number(/^bg_(\d+)\.webp$/.exec(bg?.last||'')?.[1]);
  if(!Number.isInteger(first)||!Number.isInteger(last)||first<1||last<first||last-first>1000)throw Error('背景圖庫清單不完整');
  if(!Array.isArray(cards?.cards)||!cards.cards.length||cards.cards.some(x=>!/^card_\d+\.webp$/.test(x.file)))throw Error('陪伴卡清單不完整');
- return unique([...sharedFiles,...Array.from({length:last-first+1},(_,i)=>'images/bg_'+String(first+i).padStart(2,'0')+'.webp'),...cards.cards.map(x=>'cards/'+x.file),'classic/'+id+'_sentences.json','classic/'+id+'_video.mp4']);
+ return unique([...sharedFiles,...Array.from({length:last-first+1},(_,i)=>'images/bg_'+String(first+i).padStart(2,'0')+'.webp'),...Array.from({length:21},(_,i)=>'cards/card_'+String(i+1).padStart(3,'0')+'.webp'),'classic/'+id+'_sentences.json','classic/'+id+'_video.mp4']);
 }
 async function hash(data){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');}
 async function pdfState(id,download=false){
