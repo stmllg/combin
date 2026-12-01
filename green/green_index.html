@@ -3397,8 +3397,8 @@ layout();
       slotR1.innerHTML=ready?'<button class="square-btn green-big" id="green-repeat" style="background:#286749;color:white;border-color:#a7e4ac">再練<br>一遍</button>':(currentCoreMode==='mode2'?'<button class="square-btn" id="btn-gendu">跟讀</button>':'');
       slotR2.innerHTML=!ready&&currentCoreMode==='mode3'?'<button class="square-btn" id="btn-zidu">自讀</button>':'';
       slotR3.innerHTML=ready?'<button class="square-btn" id="btn-record">比對</button>':'';
-      slotL4.innerHTML='<button class="circle-btn btn-color-speed-up" id="green-next">加快</button>';
-      slotR4.innerHTML='<button class="circle-btn btn-color-speed-down" id="green-prev">減慢</button>';
+      slotL4.innerHTML='<button class="circle-btn btn-color-speed-down" id="green-prev">減慢</button>';
+      slotR4.innerHTML='<button class="circle-btn btn-color-speed-up" id="green-next">加快</button>';
       const on=(id,fn)=>document.getElementById(id)?.addEventListener('click',fn);
       on('green-offer',handleOfferingClick);on('green-prayer',greenPrayer);on('green-repeat',greenRepeat);
       on('btn-record',handleRecordModeClick);on('btn-gendu',handleGenduClick);on('btn-zidu',handleZiduClick);
@@ -3504,7 +3504,7 @@ layout();
       const isGenduPlaying = isMode2 && !!mp4RangeSession;
       const isZiduRunning = isMode3 && isGuideActive;
       const isRecordRunning = isMode4 && isUserRecording;
-      if(IS_GREEN){const self=isMode3&&!greenRest();for(const [id,txt,normal] of [['green-next','下一句','加快'],['green-prev','上一句','減慢']]){const el=document.getElementById(id);if(el){el.textContent=self?txt:normal;el.classList.toggle('z107-nav',self);}}}
+      if(IS_GREEN){const self=isMode3&&!greenRest();for(const [id,txt,normal] of [['green-next','下一句','加快'],['green-prev','上一句','減慢']]){const el=document.getElementById(id);if(el){el.textContent=self?txt:normal;el.classList.toggle('z107-nav',self);el.classList.toggle(id==='green-prev'?'z107-prev':'z107-next',self);}}}
       for (const [id,cls,label,normal] of [['btn-speed-down','z107-prev','上一句','慢-'],['btn-speed-up','z107-next','下一句','快+']]) {
         const b=document.getElementById(id); if(!b) continue;
         b.classList.toggle('z107-nav',isMode3); b.classList.toggle(cls,isMode3);
@@ -4934,7 +4934,12 @@ function ofRefreshEntry() {
 }
 async function handleOfferingClick() {
   if(offeringBusy) return;
-  requestFullscreenMode();
+  // V02.8.3: user click requests browser fullscreen; the offering dialog still opens.
+  try {
+    const root=document.documentElement;
+    const enter=root.requestFullscreen||root.webkitRequestFullscreen;
+    if(enter&&!document.fullscreenElement&&!document.webkitFullscreenElement)Promise.resolve(enter.call(root)).catch(()=>{});
+  } catch(e) {} // Unsupported/denied fullscreen must not block offering.
   try{await CombinAccount.ready();}catch(e){showToast(e.message,5000);return;}
   try {ofRefreshEntry(); ofEl('of-profile-panel').hidden=true; ofEl('of-entry-panel').hidden=false; offeringOverlay.style.display='flex';}
   catch(e){showToast('手機儲存資料無法讀取，請勿清除網站資料',5000);}

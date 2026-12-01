@@ -4744,7 +4744,12 @@ function ofRefreshEntry() {
 }
 async function handleOfferingClick() {
   if(offeringBusy) return;
-  requestFullscreenMode();
+  // V02.8.3: user click requests browser fullscreen; the offering dialog still opens.
+  try {
+    const root=document.documentElement;
+    const enter=root.requestFullscreen||root.webkitRequestFullscreen;
+    if(enter&&!document.fullscreenElement&&!document.webkitFullscreenElement)Promise.resolve(enter.call(root)).catch(()=>{});
+  } catch(e) {} // Unsupported/denied fullscreen must not block offering.
   try{await CombinAccount.ready();}catch(e){showToast(e.message,5000);return;}
   try {ofRefreshEntry(); ofEl('of-profile-panel').hidden=true; ofEl('of-entry-panel').hidden=false; offeringOverlay.style.display='flex';}
   catch(e){showToast('手機儲存資料無法讀取，請勿清除網站資料',5000);}
