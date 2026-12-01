@@ -37,7 +37,7 @@
   </script>
 
   <script src="../shared-offline-client.js"></script>
-  <script src="../shared-account.js?v=0201"></script>
+  <script src="../shared-account.js?v=0207"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
@@ -4741,9 +4741,10 @@ function ofRefreshEntry() {
   ofEl('of-entry-name').disabled=!s.profile;ofEl('of-entry-name').title=s.profile?'點選查看個人帳號資訊':'';ofEl('of-profile-open').hidden=!!s.profile;ofEl('of-profile-open').textContent='建立／登入帳號';
   ofSetText('of-entry-hint','');
 }
-function handleOfferingClick() {
+async function handleOfferingClick() {
   if(offeringBusy) return;
   requestFullscreenMode();
+  try{await CombinAccount.ready();}catch(e){showToast(e.message,5000);return;}
   try {ofRefreshEntry(); ofEl('of-profile-panel').hidden=true; ofEl('of-entry-panel').hidden=false; offeringOverlay.style.display='flex';}
   catch(e){showToast('手機儲存資料無法讀取，請勿清除網站資料',5000);}
 }
@@ -4904,7 +4905,7 @@ ofEl('of-new-short').addEventListener('click',()=>CombinAccount.actionLock(async
   try{const s=ofRead();if(!s.profile||s.profile.id.length<=8)return;
     CombinAccount.assertCanSwitch();
     if(!window.confirm('改用新帳號後，新帳號的福慧幣從零開始。舊帳號及其雲端紀錄仍保留。確定改用新帳號？'))return;
-    await ofStateLock(()=>{const latest=ofRead();if(latest.profile?.id!==s.profile.id||ofPendingAll(latest)>0)throw new Error('state_changed');latest.profile=null;latest.draft={nickname:s.profile.nickname,className:s.profile.className,consent:s.profile.consent};latest.session={};ofWrite(latest);});ofShowProfile('register');
+    await ofStateLock(()=>{const latest=ofRead();if(latest.profile?.id!==s.profile.id||ofPendingAll(latest)>0)throw new Error('state_changed');latest.profile=null;latest.draft={nickname:s.profile.nickname,className:s.profile.className,consent:s.profile.consent};latest.session={};CombinAccount.explicitReset(OFFERING_STATE_KEY,latest);});ofShowProfile('register');
   }catch(e){ofSetText('of-profile-hint',e.message||'無法切換帳號，請稍後再試');}
 }).catch(e=>ofSetText('of-profile-hint',e.message||'無法切換帳號')));
 ofEl('of-profile-save').addEventListener('click',ofSaveProfile);
