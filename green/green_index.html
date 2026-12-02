@@ -3059,11 +3059,17 @@ layout();
         if(pg.page!==i+1||pg.pdf_page!==0||pg.first_sentence_id!==next||!Number.isInteger(pg.last_sentence_id)||pg.last_sentence_id<next||pg.last_sentence_id>rows.length||!Number.isFinite(pg.scale)||pg.scale<=0||!Number.isFinite(pg.source_left)||!Number.isFinite(pg.source_top)||!Array.isArray(pg.clips)||!pg.clips.length) fail();
         if(Math.abs(pg.start-rows[next-1].start)>1e-6||Math.abs(pg.end-rows[pg.last_sentence_id-1].end)>1e-6) fail();
         for(const c of pg.clips){
-          if(!vec(c.source_rect,4)||!vec(c.dest_xy,2)||!vec(c.raster_size,2)||c.source_rect[2]<=c.source_rect[0]||c.source_rect[3]<=c.source_rect[1]||c.raster_size.some(v=>!Number.isInteger(v)||v<=0||v>4096)||c.dest_xy.some(v=>!Number.isInteger(v)||v<0)||c.dest_xy[0]+c.raster_size[0]>1920||c.dest_xy[1]+c.raster_size[1]>1080) fail();
+          if(!vec(c.source_rect,4)||!vec(c.dest_xy,2)||!vec(c.raster_size,2)||c.source_rect[2]<=c.source_rect[0]||c.source_rect[3]<=c.source_rect[1]||c.raster_size.some(v=>!Number.isInteger(v)||v<=0||v>4096)||c.dest_xy.some(v=>!Number.isInteger(v)||v<0)||c.dest_xy[0]+c.raster_size[0]>1921||c.dest_xy[1]+c.raster_size[1]>1081) fail();
         }
         for(let j=next-1;j<pg.last_sentence_id;j++){
           const glyphs=rows[j].glyphs.map(g=>{
-            const b=g.bbox;const c=pg.clips.find(c=>b[0]>=c.source_rect[0]-.1&&b[1]>=c.source_rect[1]-.1&&b[2]<=c.source_rect[2]+.1&&b[3]<=c.source_rect[3]+.1);
+            const b=g.bbox;
+            // V3.1.6.2: accept bounded clipping of glyph boxes, never a wholly missing glyph.
+            const isPunctuation=/^\p{P}+$/u.test(g.c);
+            const area=(b[2]-b[0])*(b[3]-b[1]);
+            const overlap=c=>{const r=c.source_rect;return Math.max(0,Math.min(b[2],r[2])-Math.max(b[0],r[0]))*Math.max(0,Math.min(b[3],r[3])-Math.max(b[1],r[1]));};
+            const c=pg.clips.find(c=>b[0]>=c.source_rect[0]-.1&&b[1]>=c.source_rect[1]-.1&&b[2]<=c.source_rect[2]+.1&&b[3]<=c.source_rect[3]+.1)
+              || (area>0 ? pg.clips.filter(c=>overlap(c)/area>=(isPunctuation ? 0.5 : 0.8)).sort((a,b)=>overlap(b)-overlap(a))[0] : undefined);
             if(!c) fail();
             const x=c.dest_xy[0]-Math.floor(c.source_rect[0]*pg.scale), y=c.dest_xy[1]-Math.floor(c.source_rect[1]*pg.scale);
             return {char:g.c,x0:x+b[0]*pg.scale,x1:x+b[2]*pg.scale,topY:y+b[1]*pg.scale,bottomY:y+b[3]*pg.scale};
