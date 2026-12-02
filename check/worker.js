@@ -10,22 +10,37 @@ async function init(){const t=performance.now();const files=await prepare();cons
 importScripts('recite-core.js');
 let diagFed=0;let round=null,armed=false,gate=new Recite.VoiceGate(),speechChunks=0,lastSpeech=0,lastText='',silenceFired=false,transition=[],retry=false;
 const now=()=>performance.timeOrigin+performance.now();
-function level(a){let sum=0;for(const x of a)sum+=x*x;return Math.min(100,Math.floor(Math.sqrt(sum/a.length)*32768/150));}
+// The model receives unmodified PCM. Adapt only the voice/silence gate.
+let gateEnabled=false,voiceThreshold=6,gateHistory=[],gateCount=0;
+function resetAdaptiveGate(enabled){gateEnabled=enabled;voiceThreshold=6;gateHistory=[];gateCount=0;lastVoice=-Infinity;}
+function rawLevel(a){let sum=0;for(const x of a)sum+=x*x;return Math.min(100,Math.sqrt(sum/a.length)*32768/150);}
+function gateSample(raw){if(!gateEnabled)return raw>=6;
+ gateHistory.push(raw);if(gateHistory.length>100)gateHistory.shift();
+ if(++gateCount%20===0&&gateHistory.length>=40){const sorted=[...gateHistory].sort((a,b)=>a-b),q=p=>sorted[Math.floor((sorted.length-1)*p)],noise=q(.2),speech=q(.9);let target=voiceThreshold;
+ // Only calibrate with measurable contrast; a silent or constant-noise room cannot lower the gate.
+ if(speech>=.4&&speech>=Math.max(noise*2.5,noise+.25)){
+  if(speech<6)target=Math.min(6,Math.max(.35,noise*2.5,speech*.5));
+  else if(speech>=8)target=6;
+ }
+ target=Math.round(target*100)/100;
+ if(Math.abs(target-voiceThreshold)>=.1){const old=voiceThreshold;voiceThreshold=target;send('adaptive_gate',{epoch,sid,old_threshold:old,voice_threshold:target,noise_p20:noise,speech_p90:speech});}}
+ return raw>=voiceThreshold;}
+
 function feed(samples,report=true,at=now()){
  diagFed+=samples.length;const t=performance.now();stream.acceptWaveform(16000,samples);while(recognizer.isReady(stream))recognizer.decode(stream);const text=recognizer.getResult(stream).text.replace(/\s/g,'');const ms=performance.now()-t;count++;compute+=ms;
  if(text&&text!==previous){previous=text;lastText=text;if(report)send('result',{epoch,sid,text,final:false});}
  return ms;
 }
-function reset(m){const t=performance.now();if(stream)stream.free();stream=recognizer.createStream();if(!stream.handle)throw Error('stream 建立失敗');epoch=m.epoch;sid=m.sid;diagFed=0;previous='';count=0;compute=0;lastText='';speechChunks=0;lastSpeech=0;silenceFired=false;gate.reset();armed=false;retry=!!m.retry;
- const clean=m.clean||m.single||retry;transition=(!clean&&m.replay&&now()-lastVoice<=200)?recent.slice():[];recent=[];
+function reset(m){const t=performance.now();if(m.adaptiveSession||!!m.adaptiveEnabled!==gateEnabled)resetAdaptiveGate(!!m.adaptiveEnabled);if(stream)stream.free();stream=recognizer.createStream();if(!stream.handle)throw Error('stream 建立失敗');epoch=m.epoch;sid=m.sid;diagFed=0;previous='';count=0;compute=0;lastText='';speechChunks=0;lastSpeech=0;silenceFired=false;gate.reset();armed=false;retry=!!m.retry;
+ const clean=m.clean||m.single||retry;const replayMs=Math.max(400,Math.min(1500,Number(m.adaptiveReplayMs)||400));transition=(!clean&&m.replay&&now()-lastVoice<=200)?recent.slice(-Math.ceil(replayMs/50)):[];const replaySamples=transition.reduce((n,p)=>n+p.samples.length,0);recent=[];
  round={quiet:!!m.quiet||!!m.single||retry,single:!!m.single,clean:!!clean,armAt:now()+Math.max(m.single?200:0,m.pause||0),retry};
- send('reset',{epoch,sid,ms:performance.now()-t});if(!round.quiet&&!m.pause)arm(now());
+ send('reset',{epoch,sid,ms:performance.now()-t,replay_ms:replaySamples/16,replay_target_ms:replayMs});if(!round.quiet&&!m.pause)arm(now());
 }
 function arm(at){if(!round||armed||at<round.armAt||round.quiet&&at-lastVoice<(round.single?100:350))return false;
  if(round.retry){round=null;transition=[];send('retry-ready',{epoch,sid});return false;}
- armed=true;send('armed',{epoch,sid});for(const p of transition){if(p.level>=6){lastSpeech=p.at;speechChunks++;}feed(p.samples,false,p.at);}transition=[];if(lastText)send('result',{epoch,sid,text:lastText,final:false});return true;}
-function pcm(m){const a=m.samples,l=level(a),at=m.at;const fedBefore=diagFed,armedBefore=armed,transitionBefore=transition.length;let ms=0;if(l>=6)lastVoice=at;
- if(!armed&&round){if(!round.clean){transition.push({samples:a,level:l,at});if(transition.length>50)transition.shift();}const just=arm(at);if(just&&round.clean){/* current packet predates the arm; discard */}}
- else if(armed){recent.push({samples:a,level:l,at});if(recent.length>8)recent.shift();if(l>=6){lastSpeech=at;speechChunks++;}if(round.single){if(gate.feed(l)){armed=false;round=null;send('voice-pass',{epoch,sid});}}else{ms=feed(a,true,at);if(!silenceFired&&speechChunks>=6&&lastText&&lastSpeech>0&&at-lastSpeech>=2500){silenceFired=true;armed=false;round=null;send('result',{epoch,sid,text:lastText,final:true});}}}
- send('ack',{epoch,sid,ms,latency:now()-at,rtf:count?compute/(count*50):0,text:lastText,level:l,heap:self.Module.HEAPU8?.byteLength,...(m.diag?{seq:m.seq,input_samples:a.length,fed_samples:diagFed-fedBefore,fed_total:diagFed,armed_before:armedBefore,armed_after:armed,transition_before:transitionBefore,transition_after:transition.length,worker_at_ms:now(),sent_at_ms:at}: {})});}
-let busy=false;onmessage=async({data:m})=>{try{if(m.type==='init'){if(busy||recognizer)return;busy=true;await init();busy=false;}else if(m.type==='reset'&&recognizer)reset(m);else if(m.type==='block'){armed=false;round=null;transition=[];recent=[];epoch=m.epoch;}else if(m.type==='pcm'&&stream&&m.epoch===epoch&&m.sid===sid)pcm(m);else if(m.type==='pcm'&&m.diag)send('pcm_ignored',{seq:m.seq,packet_epoch:m.epoch,packet_sid:m.sid,epoch,sid,samples:m.samples.length,reason:'stream_or_epoch_mismatch'});}catch(e){send('error',{text:String(e?.message||e)});}};
+ armed=true;send('armed',{epoch,sid});for(const p of transition){if(p.voiced??(p.level>=6)){lastSpeech=p.at;speechChunks++;}feed(p.samples,false,p.at);}transition=[];if(lastText)send('result',{epoch,sid,text:lastText,final:false});return true;}
+function pcm(m){const a=m.samples,raw=rawLevel(a),l=Math.floor(raw),voiced=gateSample(raw),at=m.at;const fedBefore=diagFed,armedBefore=armed,transitionBefore=transition.length;let ms=0;if(voiced)lastVoice=at;
+ if(!armed&&round){if(!round.clean){transition.push({samples:a,level:l,voiced,at});if(transition.length>50)transition.shift();}const just=arm(at);if(just&&round.clean){/* current packet predates the arm; discard */}}
+ else if(armed){recent.push({samples:a,level:l,voiced,at});if(recent.length>30)recent.shift();if(voiced){lastSpeech=at;speechChunks++;}if(round.single){if(gate.feed(voiced?6:0)){armed=false;round=null;send('voice-pass',{epoch,sid});}}else{ms=feed(a,true,at);if(!silenceFired&&speechChunks>=6&&lastText&&lastSpeech>0&&at-lastSpeech>=2500){silenceFired=true;armed=false;round=null;send('result',{epoch,sid,text:lastText,final:true});}}}
+ send('ack',{epoch,sid,ms,latency:now()-at,rtf:count?compute/(count*50):0,text:lastText,level:l,voiced,voice_threshold:voiceThreshold,heap:self.Module.HEAPU8?.byteLength,...(m.diag?{seq:m.seq,raw_level:raw,input_samples:a.length,fed_samples:diagFed-fedBefore,fed_total:diagFed,armed_before:armedBefore,armed_after:armed,transition_before:transitionBefore,transition_after:transition.length,worker_at_ms:now(),sent_at_ms:at}: {})});}
+let busy=false;onmessage=async({data:m})=>{try{if(m.type==='init'){if(busy||recognizer)return;busy=true;await init();busy=false;}else if(m.type==='reset'&&recognizer)reset(m);else if(m.type==='block'){resetAdaptiveGate(false);armed=false;round=null;transition=[];recent=[];epoch=m.epoch;}else if(m.type==='pcm'&&stream&&m.epoch===epoch&&m.sid===sid)pcm(m);else if(m.type==='pcm'&&m.diag)send('pcm_ignored',{seq:m.seq,packet_epoch:m.epoch,packet_sid:m.sid,epoch,sid,samples:m.samples.length,reason:'stream_or_epoch_mismatch'});}catch(e){send('error',{text:String(e?.message||e)});}};
