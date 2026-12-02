@@ -1,0 +1,7 @@
+COMBIN V3.1.6.6 自適應語音辨識測試版
+基礎：V3.1.6.5；僅覆蓋 check/index.html、app.js、worker.js。
+判錯：先建立新辨識串流、等待原有提示前安靜條件，再播三聲木魚；以音訊播放預定終點解除收音遮罩，無第二次 reset 或提示後等待安靜。保留跨越終點的第一個音訊封包（50ms）；實際喇叭輸出與瀏覽器時間可能有偏差，需手機驗證。
+正常音量：維持400ms緩衝、350ms設定，不啟用新版停滯判定或句首缺字增量；低音量自適應才啟用相關保護。保留音量校正。
+報告新增 retry-ready、retry_tone_start、retry-release、retry_tone_end、worker_armed、voice_profile。
+未改評分、門檻、模型、供養、LEARN/GREEN。無需部署雲端。
+檢查：app.js、worker.js Node 語法通過；模擬 worker 重念時序通過。未實機測試。
