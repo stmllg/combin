@@ -1,4 +1,0 @@
-COMBIN V3.1.1
-只覆蓋 learn/index.html、check/offering.js、green/green_index.html。
-雲端維持 V3.1，不需要重新部署或清除快取。
-修正雲端計時版本判斷、三套福慧幣動畫、確認供養處理中按鍵，匯出檢測保留在結果畫面。

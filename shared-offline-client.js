@@ -87,8 +87,10 @@ function modelNotice(text,kind='working'){
  if(!document.body)return;const guide=document.getElementById('entry-guide');if(guide&&!guide.hidden&&getComputedStyle(guide).display!=='none')return;
  let el=document.getElementById('combin-model-status');
  clearTimeout(modelStatusTimer);
+ if(group==='check'&&typeof window.CombinCheckShortStatus==='function')text=window.CombinCheckShortStatus(text,kind);
  if(!text){el?.remove();return;}
  if(!el){el=document.createElement('div');el.id='combin-model-status';el.setAttribute('role','status');el.style.cssText='position:fixed;top:max(6px,env(safe-area-inset-top));right:8px;z-index:2147482998;max-width:85vw;padding:8px 12px;border-radius:10px;background:#15243a;color:#fff;font:600 clamp(15px,2.6vw,22px)/1.35 system-ui,sans-serif;box-shadow:0 2px 8px #0006;pointer-events:none;overflow-wrap:anywhere';document.body.append(el);}
+ if(group==='check')el.dataset.checkError=kind==='error'?'1':'0';
  el.textContent=text;el.style.color=kind==='error'?'#ffd59a':kind==='ready'?'#a4efb5':'#fff';
  if(kind==='ready')modelStatusTimer=setTimeout(()=>el.remove(),2500);
 }

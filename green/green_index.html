@@ -1319,6 +1319,7 @@ layout();
       <div class="companion-actions-row" id="companionActionsRow">
         <button id="btn-card-setting-dynamic" class="btn-card-setting" onclick="openScheduleModalWithFullscreen()" style="display: inline-block;">⚙️ 排程設定</button>
         <button id="combin-home-or-teacher" class="btn-card-orange" onclick="returnToCombinHome()">返回首頁</button>
+        <button id="green-home-dedication" class="btn-card-orange" type="button" onclick="playGreenHomeDedication()">老師帶回向</button>
         <button id="btn-card-offering-dynamic" class="btn-card-orange" onclick="handleOfferingClick()" style="display: inline-block; background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%); color: #FEF3C7; border: 1.5px solid #FDE68A;">背書供養</button>
         <button class="btn-card-orange" onclick="closeCompanionCard()">開始背誦</button>
         <button hidden style="display:none!important" id="combin-offline-download" class="btn-card-setting" type="button" onclick="combinDownloadAll()">離線下載</button>
@@ -1494,7 +1495,7 @@ layout();
           <div id="of-hearts" class="of-hearts ach-stack"></div>
         </section>
         <section class="of-stat-panel of-scoped-rank of-group-ranks"><h2 class="of-panel-title">隨喜今日同行善友</h2><div id="today-rank-list"></div></section>
-        <section class="of-stat-panel ranks of-scoped-rank"><h2 class="of-panel-title">全球排行榜</h2><div id="total-rank-list"></div></section>
+        <section class="of-stat-panel ranks of-scoped-rank"><h2 class="of-panel-title">全體排行榜</h2><div id="total-rank-list"></div></section>
       </div>
       <div id="of-result-footer" class="of-result-footer"><span id="of-result-status" class="of-result-status"></span><span class="of-result-blessing" hidden></span><button id="btn-rejoice-close" class="of-main-btn">繼續精進</button></div>
     </div>
@@ -1580,7 +1581,9 @@ layout();
     const totalRankList = document.getElementById('total-rank-list');
     const btnRejoiceClose = document.getElementById('btn-rejoice-close');
 
-    let currentCoreMode = 'mode2'; 
+    let currentCoreMode = 'mode2';
+    // V3.1.5: the home dedication is a video-only visit, not a study session.
+    let greenHomeDedication = null; 
     let practicePhase = 'new_gendu'; 
 
     let selectedDailyStep = DEFAULT_DAILY_STEP;
@@ -2080,6 +2083,11 @@ layout();
     }, { passive: true });
 
     function handleReturnToCompanionCard() {
+      // Returning from the homepage dedication must not alter a study session.
+      if (greenHomeDedication) {
+        finishGreenHomeDedication(greenHomeDedication);
+        return;
+      }
       saveCurrentAppState();
       of02ClearStageConfirmation();
       haltGuideRunnerImmediately();
@@ -2208,12 +2216,37 @@ layout();
       try { const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});stream.getTracks().forEach(t=>t.stop()); }catch(e){}
     }
 
+    // V3.1.5: reuse the existing offline-aware player without changing study progress.
+    function finishGreenHomeDedication(visit) {
+      if (greenHomeDedication !== visit) return;
+      greenHomeDedication = null;
+      standaloneVideo.onended = null;
+      standaloneVideo.onerror = null;
+      try { standaloneVideo.pause(); standaloneVideo.removeAttribute('src'); standaloneVideo.load(); } catch(e) {}
+      standaloneOverlay.style.display = 'none';
+      if (visit.objectUrl) URL.revokeObjectURL(visit.objectUrl);
+    }
+    function playGreenHomeDedication() {
+      if (!IS_GREEN || greenHomeDedication || hasEnteredReciting || !companionOverlay.classList.contains('active')) return;
+      const visit = {objectUrl:null};
+      greenHomeDedication = visit;
+      try { requestFullscreenMode(); } catch(e) {}
+      void playStandaloneVideo('mode5', 0).catch(() => {
+        if (greenHomeDedication !== visit) return;
+        finishGreenHomeDedication(visit);
+        showToast('迴向影片無法播放', 3000);
+      });
+    }
+
     async function playStandaloneVideo(modeType, startSeekSec = 0, onEndedCallback) {
-      currentCoreMode = modeType; 
-      haltGuideRunnerImmediately();
-      stopMp4RangePlayback();
-      if (isUserRecording && mediaRecorder) mediaRecorder.stop();
-      isUserRecording = false;
+      const homeVisit = modeType === 'mode5' ? greenHomeDedication : null;
+      if (!homeVisit) {
+        currentCoreMode = modeType; 
+        haltGuideRunnerImmediately();
+        stopMp4RangePlayback();
+        if (isUserRecording && mediaRecorder) mediaRecorder.stop();
+        isUserRecording = false;
+      }
 
       standaloneOverlay.style.display = 'flex';
       
@@ -2229,12 +2262,24 @@ layout();
         }
       } catch(e) {}
 
+      if (homeVisit) {
+        // A return during the asynchronous local-file read cancels this visit.
+        if (greenHomeDedication !== homeVisit) {
+          if (mediaUrl !== defaultUrl) URL.revokeObjectURL(mediaUrl);
+          return;
+        }
+        homeVisit.objectUrl = mediaUrl !== defaultUrl ? mediaUrl : null;
+      }
       standaloneVideo.src = mediaUrl;
       standaloneVideo.currentTime = startSeekSec;
       standaloneVideo.playbackRate = 1.0;
-      showToast(toastText, 4000);
+      if (!homeVisit) showToast(toastText, 4000);
 
       const cleanupAndExit = () => {
+        if (homeVisit) {
+          finishGreenHomeDedication(homeVisit);
+          return;
+        }
         standaloneVideo.onended = null;
         standaloneVideo.onerror = null;
         standaloneVideo.pause();
@@ -2251,13 +2296,18 @@ layout();
         }
       };
 
+      const playbackError = homeVisit ? () => {
+        if (greenHomeDedication !== homeVisit) return;
+        cleanupAndExit();
+        showToast('迴向影片無法播放', 3000);
+      } : cleanupAndExit;
       standaloneVideo.onended = cleanupAndExit;
-      standaloneVideo.onerror = cleanupAndExit;
+      standaloneVideo.onerror = playbackError;
 
       try {
         await standaloneVideo.play();
       } catch(e) {
-        cleanupAndExit();
+        playbackError();
       }
     }
 
@@ -5164,7 +5214,7 @@ function ofShowResult291Original(kind,opts={}) {
   if(success){const p=opts.personal||{},g=opts.ranking,scoped=g?.scope==='classic';
     ofSetText('of-classic-title',scoped?g.classicName:(scriptureData.find(x=>x.type==='title')?.text||CURRENT_CLASSIC_ID));
     const amount=opts.creditedCoins;ofSetText('of-stat-session',Number.isSafeInteger(amount)?ofFmt(amount):'—');
-    ofSetText('of-result-status',opts.demoView?'推廣示範・查看':opts.previouslyAccepted?'已確認先前批次；上方為本次新增入帳':!scoped||!Array.isArray(g?.globalTotalTop3)?'全球排行榜暫時無法取得':g?.snapshotReused?'共用排行榜（30秒內更新）':'');
+    ofSetText('of-result-status',opts.demoView?'推廣示範・查看':opts.previouslyAccepted?'已確認先前批次；上方為本次新增入帳':!scoped||!Array.isArray(g?.globalTotalTop3)?'全體排行榜暫時無法取得':g?.snapshotReused?'共用排行榜（30秒內更新）':'');
     ofEl('of-result-status').title=g?.updated?'排行榜更新：'+new Date(g.updated).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'';
     ofSetText('of-stat-today',p.scope==='classic'&&Number.isSafeInteger(p.today)?ofFmt(p.today):'—');ofSetText('of-stat-life',Number.isSafeInteger(p.total)?ofFmt(p.total):'—');
     ofRenderRanks(scoped?g.todayTop3:[],'today-rank-list');ofRenderRanks(g?.globalTotalTop3||(g?.scope==='global'?g.totalTop3:[]),'total-rank-list');
@@ -5243,7 +5293,7 @@ async function ofConfirmLocked() {
         const g=rank.ranking;
         ofRenderRanks(g.scope==='classic'?g.todayTop3:[],'today-rank-list');
         ofRenderRanks(g.globalTotalTop3||(g.scope==='global'?g.totalTop3:[]),'total-rank-list');
-        ofSetText('of-result-status',data.demoView?'推廣示範・查看':data.previouslyAccepted?'已確認先前批次；上方為本次新增入帳':Array.isArray(g.globalTotalTop3)?(g.snapshotReused?'共用排行榜（30秒內更新）':''):'全球排行榜暫時無法取得');
+        ofSetText('of-result-status',data.demoView?'推廣示範・查看':data.previouslyAccepted?'已確認先前批次；上方為本次新增入帳':Array.isArray(g.globalTotalTop3)?(g.snapshotReused?'共用排行榜（30秒內更新）':''):'全體排行榜暫時無法取得');
         ofEl('of-result-status').title=g.updated?'排行榜更新：'+new Date(g.updated).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'';
       }catch(e){console.warn('排行榜補查未完成',e);}})();
     }
