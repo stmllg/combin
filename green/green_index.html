@@ -3849,12 +3849,12 @@ layout();
         try{canvas.toBlob(b=>{clearTimeout(timer);if(b&&b.type==='image/jpeg')resolve(b);else reject(new Error('JPEG 編碼失敗'));},'image/jpeg',q);}catch(e){clearTimeout(timer);reject(e);}
       });
       let canvas=sourceCanvas, quality=.80;
-      for(let attempt=0;attempt<7;attempt++){
+      try { for(let attempt=0;attempt<7;attempt++){
         const blob=await encode(canvas,quality);
         if(blob.size<=maxBytes)return blob;
         const ratio=maxBytes/blob.size;
-        if(attempt===0&&ratio>=.65){quality=Math.max(.48,Math.min(.73,.80*ratio*.94));continue;}
-        const scale=Math.min(.92,Math.max(.40,Math.sqrt(ratio)*.92));
+        if(attempt===0&&ratio>=.90){quality=.70;continue;}
+        const scale=Math.min(.90,Math.max(.35,Math.sqrt(ratio)*.85));
         const smaller=document.createElement('canvas');
         smaller.width=Math.max(1,Math.floor(canvas.width*scale));smaller.height=Math.max(1,Math.floor(canvas.height*scale));
         const ctx=smaller.getContext('2d');if(!ctx)throw new Error('無法建立圖片畫布');
@@ -3864,6 +3864,7 @@ layout();
         canvas=smaller;quality=attempt>=4?.45:.76;
       }
       throw new Error('圖片無法壓縮至 400 KB 以內');
+      } finally { if(canvas!==sourceCanvas){canvas.width=1;canvas.height=1;} }
     }
 
     let shareImageBusy = false;
@@ -4019,7 +4020,9 @@ layout();
         canvas1.width=canvas1.height=1;canvas2.width=canvas2.height=1;
         step('正在壓縮圖片…');
         await new Promise(resolve=>setTimeout(resolve,0));
-        const blob = await compressShareCanvas(combinedCanvas);
+        let blob;
+        try { blob = await compressShareCanvas(combinedCanvas); }
+        finally { combinedCanvas.width=combinedCanvas.height=1; }
         step('正在準備分享檔案…');
         showPreparedShare(blob);
       } catch(err) {
