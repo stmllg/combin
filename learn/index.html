@@ -37,7 +37,7 @@
   </script>
 
   <script src="../shared-offline-client.js"></script>
-  <script src="../shared-account.js?v=02084"></script><script src="../shared-offering-ui.js?v=02086" defer></script>
+  <script src="../shared-account.js?v=02084"></script><script src="../shared-offering-ui.js?v=0316" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
@@ -1334,7 +1334,7 @@
   <div id="leaderboard-modal-overlay">
     <div class="leaderboard-card">
       <canvas id="of-rain" aria-hidden="true"></canvas>
-      <div class="of-result-header" id="of-success-header" hidden><span class="of-id">歡喜背書・供養圓滿</span><strong class="of-title" id="of-classic-title"></strong><span class="of-unit" id="of-upload-label">本次供養成功 <b id="of-stat-session">0</b> 枚</span></div>
+      <div class="of-result-header" id="of-success-header" hidden><span class="of-id">歡喜背書・供養圓滿</span><strong class="of-title" id="of-classic-title"></strong><span class="of-unit" id="of-upload-label">本次供養 <b id="of-stat-session">0</b> 枚</span><span class="v316-today">個人今日總供養 <b id="of-global-today">—</b> 枚</span></div>
       <div id="of-result-simple" class="of-result-simple" hidden>
         <strong id="of-simple-title"></strong><strong id="of-simple-value"></strong>
         <div id="of-progress-wrap" hidden><div id="of-progress-bar" style="width:0%"></div></div>
@@ -1342,12 +1342,12 @@
       </div>
       <div id="of-result-grid" class="of-result-grid" hidden>
         <section class="of-stat-panel"><h2 class="of-panel-title of-person-title">我的善行紀錄</h2>
-          <div class="of-stat-pair"><span>本經今日供養</span><b id="of-stat-today">0</b></div>
+          <div class="of-stat-pair"><span>本組今日供養</span><b id="of-stat-today">0</b></div>
           <div class="of-stat-pair"><span class="of-life-label">歷來共同累積</span><b id="of-stat-life">0</b></div>
           <div id="of-hearts" class="of-hearts ach-stack"></div>
         </section>
-        <section class="of-stat-panel of-scoped-rank of-group-ranks"><h2 class="of-panel-title">隨喜今日同行善友</h2><div id="today-rank-list"></div></section>
-        <section class="of-stat-panel ranks of-scoped-rank"><h2 class="of-panel-title">全體排行榜</h2><div id="total-rank-list"></div></section>
+        <section class="of-stat-panel of-scoped-rank of-group-ranks"><h2 class="of-panel-title">本組今日排行</h2><div id="today-rank-list"></div></section>
+        <section class="of-stat-panel ranks of-scoped-rank"><h2 class="of-panel-title">福慧幣排行榜</h2><div id="total-rank-list"></div></section>
       </div>
       <div id="of-result-footer" class="of-result-footer"><span id="of-result-status" class="of-result-status"></span><span class="of-result-blessing" hidden></span><button id="btn-rejoice-close" class="of-main-btn">繼續精進</button></div>
     </div>
@@ -4841,7 +4841,7 @@ const ofDiag291=(()=>{
  function run(label,fn){const r=active,t=clock();if(!r)return fn();stamp(r,label+' 開始');let p;try{p=fn();}catch(e){stamp(r,label+' 異常',t);throw e;}return Promise.resolve(p).then(v=>{stamp(r,label+' 結束',t);return v;},e=>{stamp(r,label+' 異常',t);throw e;});}
  function request(payload,fn){const r=active,t=clock();const a=['login','offer','rank'].includes(payload.action)?payload.action:'other';if(!r||!permitted())return fn(null);const label='網路 '+a;stamp(r,label+' 開始');const ctx={mark:(s,extra)=>stamp(r,label+' '+s,t,extra)};return fn(ctx).then(v=>{ctx.mark('完成',{success:v?.success===true,has_ranking:!!v?.ranking});const d=v?.cloud_diagnostic;if(d&&typeof d.version==='string'&&Number.isFinite(d.total_ms)&&d.total_ms>=0&&Array.isArray(d.events)&&d.events.every(e=>e&&typeof e.stage==='string'&&Number.isFinite(e.at_ms)&&Number.isFinite(e.duration_ms))){ctx.mark('雲端分段計時',{cloud_version:d.version,cloud_total_ms:d.total_ms,cloud_events:d.events.map(e=>({stage:String(e.stage),at_ms:Number(e.at_ms),duration_ms:Number(e.duration_ms)})),client_minus_cloud_ms:Math.round(clock()-t)-Number(d.total_ms)});}else{ctx.mark('雲端計時未回傳');}return v;},e=>{ctx.mark('異常',{aborted:e?.name==='AbortError'});throw e;});}
  function display(kind,fn){const r=active,t=clock();stamp(r,'結果畫面開始',undefined,{kind});try{return fn();}finally{stamp(r,'結果 DOM 完成',t);if(r)requestAnimationFrame(()=>requestAnimationFrame(()=>stamp(r,'結果畫面繪製機會',t)));install();}}
- function report(){return JSON.stringify({version:'V3.1.3',program:'learn',unit:'ms',sessions:history.map(({start,...r})=>r)},null,2);}
+ function report(){return JSON.stringify({version:'V3.1.6',program:'learn',unit:'ms',sessions:history.map(({start,...r})=>r)},null,2);}
  function show(){if(!permitted())return;const d=document.createElement('dialog');d.style.cssText='width:min(90vw,720px);max-height:85vh;padding:16px;background:white;color:#173c28;border:2px solid #397b48;border-radius:12px;z-index:2147483647';const title=document.createElement('h2');title.textContent='供養耗時檢測報告';const ta=document.createElement('textarea');ta.readOnly=true;ta.value=report();ta.style.cssText='display:block;width:100%;height:40vh;font-size:16px;box-sizing:border-box';const info=document.createElement('p');info.textContent='可下載 TXT 或複製內容交給檢查人員。';const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='font-size:20px;padding:10px;margin:4px';b.onclick=fn;return b;};d.append(title,info,ta,btn('下載檢測 TXT',()=>{const u=URL.createObjectURL(new Blob([report()],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='COMBIN_供養檢測_learn_'+Date.now()+'.txt';d.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}),btn('複製報告',async()=>{try{await navigator.clipboard.writeText(report());info.textContent='已複製';}catch(_){ta.focus();ta.select();info.textContent='請長按選取文字後複製';}}),btn('關閉',()=>d.close()));d.addEventListener('close',()=>d.remove());(document.fullscreenElement||document.body).append(d);d.showModal();}
  async function shareReport(){
   if(!permitted()||!history.length)return;
@@ -4972,10 +4972,10 @@ function ofShowResult291Original(kind,opts={}) {
   ofSetText('of-result-status','');ofEl('btn-rejoice-close').textContent=success?'返回首頁':'返回';CombinOfferingUI.result(success);
   if(success){const p=opts.personal||{},g=opts.ranking,scoped=g?.scope==='classic';
     ofSetText('of-classic-title',scoped?g.classicName:(scriptureData.find(x=>x.type==='title')?.text||CURRENT_CLASSIC_ID));
-    const amount=opts.creditedCoins;ofSetText('of-stat-session',Number.isSafeInteger(amount)?ofFmt(amount):'—');
+    const amount=opts.creditedCoins;ofSetText('of-stat-session',Number.isSafeInteger(amount)?String(amount):'—');
     ofSetText('of-result-status',opts.demoView?'推廣示範・查看':opts.previouslyAccepted?'已確認先前批次；上方為本次新增入帳':!scoped||!Array.isArray(g?.globalTotalTop3)?'全體排行榜暫時無法取得':g?.snapshotReused?'共用排行榜（30秒內更新）':'');
     ofEl('of-result-status').title=g?.updated?'排行榜更新：'+new Date(g.updated).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'';
-    ofSetText('of-stat-today',p.scope==='classic'&&Number.isSafeInteger(p.today)?ofFmt(p.today):'—');ofSetText('of-stat-life',Number.isSafeInteger(p.total)?ofFmt(p.total):'—');
+    ofSetText('of-global-today',Number.isSafeInteger(p.globalToday)?String(p.globalToday):'—');ofSetText('of-stat-today',p.scope==='classic'&&Number.isSafeInteger(p.groupToday)?String(p.groupToday):'—');ofSetText('of-stat-life',Number.isSafeInteger(p.total)?ofFmt(p.total):'—');
     ofRenderRanks(scoped?g.todayTop3:[],'today-rank-list');ofRenderRanks(g?.globalTotalTop3||(g?.scope==='global'?g.totalTop3:[]),'total-rank-list');
     offeringOverlay.style.display='none';leaderboardOverlay.style.display='flex';renderOfferingAchievements(ofEl('of-hearts'),p.total);return;
   }
@@ -4986,29 +4986,8 @@ function ofShowResult291Original(kind,opts={}) {
   ofSetText('of-simple-sub',kind==='below'||kind==='empty'?'請繼續返回精進。':'下次可安全重試。');
   offeringOverlay.style.display='none';leaderboardOverlay.style.display='flex';
 }
-function renderOfferingAchievements(node,total){
-  const ok=Number.isSafeInteger(total)&&total>=0;
-  const counts=ok?[Math.floor(total/1000)%10,Math.floor(total/10000)%10,Math.floor(total/100000)%10,Math.floor(total/1000000)]:[0,0,0,0];
-  const names=['燭光','紅心','金心','金剛心'], colors=['#e8a32a','#d92d43','#d4a024','#70acd5'];
-  if(node._achievementObserver)node._achievementObserver.disconnect();
-  node.replaceChildren();
-  function icon(type,gray){const d=document.createElement('span');d.className='ach-icon'+(gray?' ach-gray':'');d.setAttribute('aria-hidden','true');
-    const heart='<path d="M24 45 C12 36 2 25 2 15 C2 2 17 0 24 12 C31 0 46 2 46 15 C46 25 36 36 24 45Z" fill="'+colors[type]+'"/>';
-    const facet='<path d="M2 15 L13 7 L24 12 L35 7 L46 15 L35 27 L24 45 L13 27 Z M13 7 V27 H35 V7 M24 12 L13 27 M24 12 L35 27 M2 15 L24 45 L46 15" stroke="#fff" fill="none" stroke-width="1.5"/>';
-    d.innerHTML='<svg viewBox="0 0 48 48">'+(type===0?'<rect x="15" y="23" width="18" height="23" rx="3" fill="#e7cb89"/><path d="M24 1 C39 17 32 23 24 23 C14 23 10 16 24 1Z" fill="#e9a32c"/><path d="M24 11 Q33 23 24 21 Q17 22 24 11" fill="#fff1b7"/>':heart+(type===3?facet:'<path d="M8 15 Q9 7 17 9" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/>'))+'</svg>';return d;}
-  const rows=counts.map((n,i)=>{const row=document.createElement('div');row.className='ach-row';row.setAttribute('aria-label',names[i]+' '+n);row.title=names[i]+'：'+n.toLocaleString('zh-TW')+' 個';node.append(row);return row;});
-  function draw(){rows.forEach((row,i)=>{const n=counts[i];row.replaceChildren();if(!n){row.append(icon(i,true));return;}
-    function add(k,m){row.replaceChildren();for(let z=0;z<k;z++)row.append(icon(i,false));if(m>1){const t=document.createElement('b');t.className='ach-mult';t.textContent='×'+m.toLocaleString('zh-TW');row.append(t);}}
-    if(i===3){add(1,n);return;}add(n,1);
-    // Only compress if actual icon widths and gaps exceed available row width.
-    const fits=()=>{const a=[...row.children],gap=parseFloat(getComputedStyle(row).columnGap)||0;return a.reduce((t,e)=>t+e.getBoundingClientRect().width,0)+gap*Math.max(0,a.length-1)<=row.clientWidth+0.5;};
-    if(row.clientWidth>0&&!fits())for(let k=n-1;k>=1;k--){add(k,n-k+1);if(fits()||k===1)break;}
-  });}
-  draw();if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(draw);ro.observe(node);node._achievementObserver=ro;}else requestAnimationFrame(draw);
-}
-function ofRenderRanks(list,container='today-rank-list'){
-  const wrap=ofEl(container);wrap.replaceChildren();for(let i=0;i<5;i++){const item=list?.[i],row=document.createElement('div');row.className='of-rank-item';const name=document.createElement('strong');name.className='of-rank-name';name.textContent=(i+1)+'. '+(item?.nickname||'—');name.title=item?[item.nickname,item.className].filter(Boolean).join('・'):'';const count=document.createElement('b');count.className='of-rank-count';count.textContent=item?ofFmt(item.coins):'—';row.append(name,count);wrap.append(row);}
-}
+function renderOfferingAchievements(node,total){CombinOfferingUI.achievements(node,total);}
+function ofRenderRanks(list,container='today-rank-list'){CombinOfferingUI.rankRows(ofEl(container),list,'of-rank-item');}
 function ofConfirm(){if(offeringBusy)return;const diagRun=ofDiag291.begin();return ofDiag291.run("供養主流程（含操作鎖）",()=>CombinAccount.actionLock(()=>ofDiag291.run("取得操作鎖後",ofConfirmLocked))).finally(()=>ofDiag291.finish(diagRun)).catch(e=>ofSetText('of-entry-hint',e.message||'供養處理失敗'));}
 async function ofConfirmLocked() {
   if(offeringBusy)return;
@@ -5050,6 +5029,7 @@ async function ofConfirmLocked() {
         const rank=await ofRequest({action:'rank',id:profile.id,secret:profile.secret});
         if(serial!==of289ResultSerial||leaderboardOverlay.style.display==='none'||ofRead().profile?.id!==profile.id||!rank.success||!rank.ranking)return;
         const g=rank.ranking;
+        const p=rank.personal;if(p){ofSetText('of-global-today',Number.isSafeInteger(p.globalToday)?String(p.globalToday):'—');ofSetText('of-stat-today',Number.isSafeInteger(p.groupToday)?String(p.groupToday):'—');ofSetText('of-stat-life',Number.isSafeInteger(p.total)?ofFmt(p.total):'—');renderOfferingAchievements(ofEl('of-hearts'),p.total);}
         ofRenderRanks(g.scope==='classic'?g.todayTop3:[],'today-rank-list');
         ofRenderRanks(g.globalTotalTop3||(g.scope==='global'?g.totalTop3:[]),'total-rank-list');
         ofSetText('of-result-status',data.demoView?'推廣示範・查看':data.previouslyAccepted?'已確認先前批次；上方為本次新增入帳':Array.isArray(g.globalTotalTop3)?(g.snapshotReused?'共用排行榜（30秒內更新）':''):'全體排行榜暫時無法取得');

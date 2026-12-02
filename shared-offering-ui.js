@@ -69,6 +69,30 @@ const style=document.createElement('style');style.textContent=`
 :is(#offering-modal-overlay,#co-dialog) .c84-entry-title strong{font-size:1em!important;}
 :is(#offering-modal-overlay,#co-dialog) .c84-entry .c84-count .c84-threshold{font-size:.85em!important;line-height:1.32!important;}
 #co-dialog #co-message{font-size:var(--entry-size,16px)!important;line-height:1.15!important;flex:0 0 auto!important;margin:0!important;}
+
+/* V3.1.6: confirmed landscape ranking layout only. */
+.c84-head:has(.v316-today)>.of-id,.c84-head.co-success-header:has(.v316-today)>strong:first-child{display:none!important}
+.c84-head .v316-today{color:#80632c!important}
+.c84-head [data-ofdiag291]{background:#405747!important;border-color:#405747!important;color:white!important}
+.v316-grid .of-rank-item,.v316-grid .co-rank{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;gap:3px!important;align-items:center!important;overflow:hidden;box-sizing:border-box}
+#co-dialog .v316-grid .co-rank .v316-rank-no,#co-dialog .v316-grid .co-rank .v316-coins{line-height:1.36!important;overflow:hidden!important;font-variant-numeric:tabular-nums;letter-spacing:0!important}
+#co-dialog .v316-grid .co-rank .v316-coins{font-weight:900!important}
+.v316-grid .v316-class[hidden]{display:none!important}
+.v316-grid .v316-who{min-width:0;display:flex;flex-direction:column;justify-content:center;overflow:hidden;text-align:left;line-height:1.05}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .v316-rank-no,:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .v316-name,:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .v316-class,:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .v316-coins{font-size:var(--v316-font,12px)!important;line-height:1.36!important;white-space:nowrap!important;max-width:none!important;min-width:0!important;margin:0!important;display:block!important;flex:none!important;overflow:hidden!important;text-overflow:clip!important;font-variant-numeric:tabular-nums;letter-spacing:0!important;width:auto!important}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .v316-name{font-weight:900!important;color:#405747!important}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .v316-class{font-weight:650!important;color:#52735d!important}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .v316-rank-no{color:#405747!important;text-align:left!important}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .v316-coins{color:#80632c!important;font-weight:900!important;text-align:right!important}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid section:first-child .of-stat-pair,:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid section:first-child>p{flex:0 0 auto!important;gap:0!important;line-height:1.05!important}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid section:first-child .of-stat-pair b,:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid section:first-child>p b{font-size:var(--v316-font,1.65em)!important;line-height:1.36!important;white-space:nowrap!important;max-width:none!important;overflow:visible!important;letter-spacing:0!important}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .ach-stack{flex:1!important;display:grid!important;grid-template-rows:repeat(4,minmax(0,1fr))!important;gap:1px!important;min-height:0!important;padding:0!important;overflow:hidden}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .ach-row{display:flex!important;align-items:center;gap:2px!important;min-height:0!important;min-width:0;overflow:hidden;width:100%;height:100%}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .ach-icon{display:flex!important;flex:0 0 calc((100% - 8px)/5)!important;width:calc((100% - 8px)/5)!important;height:100%!important;max-height:100%!important;align-items:center;justify-content:center}
+.v316-grid .ach-icon svg{width:100%;height:100%;overflow:visible}
+.v316-grid .ach-gray{filter:grayscale(1);opacity:.45}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .ach-mult{font-size:var(--v316-font,12px)!important;white-space:nowrap;line-height:1.05!important;flex:none!important;color:#805d28}
+@media(orientation:landscape){#leaderboard-modal-overlay .leaderboard-card:has(.v316-today){padding:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))!important}#co-dialog:has(.v316-today):has(#co-success:not([hidden])){padding:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))!important}}
 `;document.head.append(style);
 const add=(n,c)=>n?.classList.add(...c.split(' '));
 let entry,head,grid,foot,header,entryHost,threshold,home,dialog;
@@ -78,7 +102,7 @@ function init(){
   // Existing header visibility is maintained by offering.js; header belongs to entry only.
   const recovery=$('co-recovery');recovery.prepend($('co-account-card'));head.firstElementChild.textContent='供養圓滿';
  }else{entry=$('of-entry-panel');entryHost=$('offering-modal-overlay').querySelector('.offering-card');header=entry.querySelector('.of-entry-header');head=$('of-success-header');grid=$('of-result-grid');foot=$('of-result-footer');home=$('btn-rejoice-close');add(entryHost,'c84-surface');add($('leaderboard-modal-overlay').querySelector('.leaderboard-card'),'c84-surface');add(header,'c84-entry-title');add(entry.querySelector('.of-entry-user'),'c84-user');add($('of-entry-name'),'c84-identity');add($('of-profile-open'),'c84-light');add(entry.querySelector('.of-entry-count'),'c84-count');add(entry.querySelector('.of-entry-actions'),'c84-actions');add($('btn-cancel-offering'),'c84-light');add($('btn-confirm-offering'),'c84-main');head.firstElementChild.textContent='供養圓滿';}
- add(entry,'c84-entry');add(head,'c84-head');add(grid,'c84-grid');add(foot,'c84-foot');
+ add(entry,'c84-entry');add(head,'c84-head');add(grid,'c84-grid');add(foot,'c84-foot');if(head.querySelector('.v316-today'))add(grid,'v316-grid');
  threshold=document.createElement('div');threshold.className='c84-threshold';entry.querySelector('.c84-count').append(threshold);
  // Preserve original login and supply operations, including all existing node IDs.
  const name=check?'check':location.pathname.includes('/green/')?'green':'learn';
@@ -103,15 +127,48 @@ function fit(){
    return [...entry.querySelectorAll('button,strong,b,.c84-count,section,.c84-user,.c84-actions,.c84-threshold')].filter(visible).every(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1);
   });
  }
- if(visible(head))maxFit(head,'--header-size',5,Math.max(6,Math.min(innerHeight*.16,innerWidth)),()=>head.scrollWidth<=head.clientWidth+1&&[...head.children].every(e=>e.getBoundingClientRect().right<=head.getBoundingClientRect().right+1));
- if(visible(grid)){
+ if(visible(head))maxFit(head,'--header-size',5,Math.max(6,Math.min(innerHeight*.16,innerWidth)),()=>head.scrollWidth<=head.clientWidth+1&&[...head.children].filter(visible).every(e=>e.getBoundingClientRect().right<=head.getBoundingClientRect().right+1));
+ if(visible(grid)&&grid.classList.contains('v316-grid'))fitRanking(grid); else if(visible(grid)){
   const measured=document.createElement('canvas').getContext('2d');
   maxFit(grid,'--grid-size',6,Math.max(7,Math.min(grid.clientHeight,grid.clientWidth)/3),()=>{
    for(const row of grid.querySelectorAll('.of-rank-item,.co-rank')){if(!visible(row))continue;const [a,b]=row.children;if(!a||!b)continue;const ca=getComputedStyle(a),cb=getComputedStyle(b);measured.font=`${ca.fontWeight} ${ca.fontSize} ${ca.fontFamily}`;const x=measured.measureText(a.textContent).width;measured.font=`${cb.fontWeight} ${cb.fontSize} ${cb.fontFamily}`;const y=measured.measureText(b.textContent).width; if(x+y+parseFloat(getComputedStyle(row).gap||0)>row.clientWidth+1||parseFloat(ca.fontSize)*1.08>row.clientHeight+1)return false;}
    return [...grid.querySelectorAll('section,h2,h3,.of-stat-pair,section>p')].every(e=>e.scrollHeight<=e.clientHeight+2&&e.scrollWidth<=e.clientWidth+2);
   });
  }
+
 }
+
+const v316Shapes=[`<path d="M12 1 C16 6 15 8 12 9 C8 8 8 5 12 1Z" fill="#f5a52c" stroke="#8d4c22" stroke-width=".6"/><rect x="9" y="9" width="6" height="12" rx="1" fill="#fff0c3" stroke="#54402e" stroke-width="1"/><path d="M6 22H18" stroke="#54402e" stroke-width="1.6" stroke-linecap="round"/>`, `<path d="M12 21 2.7 11C-2 3 7 -1 12 6C17 -1 26 3 21.3 11Z" fill="#ed273c" stroke="#481820" stroke-width="1.2"/><path d="M4 7Q5 3 8 5" stroke="#fff" stroke-width="1.2" fill="none"/>`, `<path d="M12 21 2.7 11C-2 3 7 -1 12 6C17 -1 26 3 21.3 11Z" fill="#ffdf32" stroke="#55451b" stroke-width="1.2"/><path d="M4 7Q5 3 8 5" stroke="#fff" stroke-width="1.2" fill="none"/>`, `<path d="M2 8 6 2H18L22 8 12 22Z" fill="#42c9ef" stroke="#173c61" stroke-width="1.2"/><path d="M2 8H22M6 2 9 8 12 22 15 8 18 2M9 8 12 2 15 8" fill="none" stroke="#176d9d" stroke-width=".8"/><path d="M6 3H12L9 7H4Z" fill="#d8faff"/>`];
+function rankRows(node,list,rowClass){
+ node.replaceChildren();for(let i=0;i<5;i++){const item=list?.[i],row=document.createElement('div');row.className=rowClass;const no=document.createElement('span'),who=document.createElement('div'),name=document.createElement('strong'),cls=document.createElement('small'),num=document.createElement('b');no.className='v316-rank-no';who.className='v316-who';name.className='v316-name';cls.className='v316-class';num.className='v316-coins';no.textContent=(i+1)+'.';name.textContent=item?.nickname||'—';cls.textContent=item?.className||'';if(!item||!cls.textContent)cls.hidden=true;who.title=item?[item.nickname,item.className].filter(Boolean).join('・'):'';num.textContent=item&&Number.isSafeInteger(item.coins)?(node.id.includes('today')?String(item.coins):item.coins.toLocaleString('zh-TW')):'—';row.append(no,who,num);who.append(name,cls);node.append(row);}
+}
+function achievements(node,total){
+ const valid=Number.isSafeInteger(total)&&total>=0;
+ const counts=valid?[Math.floor(total/1000)%10,Math.floor(total/10000)%10,Math.floor(total/100000)%10,Math.floor(total/1000000)]:[0,0,0,0],names=['燭光','紅心','金心','金剛心'];
+ if(node._achievementObserver){node._achievementObserver.disconnect();node._achievementObserver=null;}
+ node.replaceChildren();counts.forEach((n,i)=>{const row=document.createElement('div');row.className='ach-row';row.title=names[i]+'：'+n.toLocaleString('zh-TW')+' 個';row.setAttribute('aria-label',row.title);for(let k=0;k<(n>5?1:Math.max(n,1));k++){const icon=document.createElement('span');icon.className='ach-icon'+(n===0?' ach-gray':'');icon.setAttribute('aria-hidden','true');icon.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+v316Shapes[i]+'</svg>';row.append(icon);}if(n>5){const mult=document.createElement('b');mult.className='ach-mult';mult.textContent='×'+n.toLocaleString('zh-TW');row.append(mult);}node.append(row);});
+}
+const v316Measure=document.createElement('canvas').getContext('2d');
+function textWidth(el,size){const cs=getComputedStyle(el);v316Measure.font=`${cs.fontWeight} ${size}px ${cs.fontFamily}`;return v316Measure.measureText(el.textContent||'').width;}
+function fitText(el,max,w){let a=0.5,b=Math.max(.5,max);for(let i=0;i<12;i++){const m=(a+b)/2;if(textWidth(el,m)<=Math.max(1,w))a=m;else b=m;}el.style.setProperty('font-size',Math.max(.5,Math.floor(a*10)/10)+'px','important');}
+function fitRanking(grid){
+ const h=grid.clientHeight;if(!h)return;
+ // Shared heading/stat label size scales from actual height, then verifies width.
+ let base=Math.min(60,h*.068,grid.clientWidth/24);grid.style.setProperty('--grid-size',Math.max(4,base)+'px');
+ for(let k=0;k<12;k++){if([...grid.querySelectorAll('h2,h3,.of-stat-pair>span')].every(e=>e.scrollWidth<=e.clientWidth+1))break;base*=.92;grid.style.setProperty('--grid-size',Math.max(3,base)+'px');}
+ for(const panel of grid.querySelectorAll('section')){
+  const stats=panel.querySelectorAll('.of-stat-pair b,section>p b');for(const n of stats)fitText(n,Math.min(76,h*.10),panel.clientWidth-8);
+  for(const row of panel.querySelectorAll('.of-rank-item,.co-rank')){
+   const no=row.querySelector('.v316-rank-no'),who=row.querySelector('.v316-who'),name=row.querySelector('.v316-name'),cls=row.querySelector('.v316-class'),coins=row.querySelector('.v316-coins');if(!no||!who||!name||!cls||!coins)continue;
+   const rh=row.clientHeight,rw=row.clientWidth;if(rh<=0||rw<=0)continue;
+   // Protect a three-character name; reserve a bounded width for the number.
+   const idealName=Math.min(68,rh*.50,rw*.29),noMax=Math.min(45,rh*.36);fitText(no,noMax,rw*.10);fitText(coins,Math.min(50,rh*.41),rw*.40);
+   const w=Math.max(1,who.clientWidth-1);fitText(name,idealName,w);fitText(cls,Math.min(32,rh*.22),w);
+  }
+  for(const mult of panel.querySelectorAll('.ach-mult')){const r=mult.parentElement,ic=r.querySelector('.ach-icon');fitText(mult,Math.min(40,r.clientHeight*.72),r.clientWidth-(ic?.clientWidth||0)-4);}
+ }
+}
+
 function result(success){if(!head||!home)return; if(success){head.append(home);home.hidden=false;}else{foot.append(home);}requestAnimationFrame(fit);}
 let gatePromise,resolveGate,launch,active=false;
 const paragraphs=[
@@ -128,7 +185,7 @@ async function begin(){await waitGuide();try{await CombinAccount.ready();if(Comb
 function gate(fn){if(gatePromise)return gatePromise;launch=fn;gatePromise=new Promise(resolve=>{resolveGate=resolve;});void begin();return gatePromise;}
 async function complete(){if(!active)return;try{await CombinAccount.flushBackup();if(!CombinAccount.profile()||CombinAccount.hasConflict())throw Error('帳號尚未確認');active=false;if(dialog?.open)dialog.close();resolveGate(true);}catch(e){welcome();dialog.querySelector('[role=status]').textContent=e.message;}}
 async function back(){try{if(CombinAccount.profile()&&!CombinAccount.hasConflict()){await complete();return;}}catch{}welcome();}
-window.CombinOfferingUI={gate,complete,back,pending:()=>active,result};init();
+window.CombinOfferingUI={gate,complete,back,pending:()=>active,result,rankRows,achievements};init();
 })();
 
 /* V02.8.6: shared semantic button palette. No layout or account changes. */
