@@ -93,6 +93,23 @@ const style=document.createElement('style');style.textContent=`
 .v316-grid .ach-gray{filter:grayscale(1);opacity:.45}
 :is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .ach-mult{font-size:var(--v316-font,12px)!important;white-space:nowrap;line-height:1.05!important;flex:none!important;color:#805d28}
 @media(orientation:landscape){#leaderboard-modal-overlay .leaderboard-card:has(.v316-today){padding:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))!important}#co-dialog:has(.v316-today):has(#co-success:not([hidden])){padding:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))!important}}
+
+/* V3.1.6.1: restore the approved full-height ranking layout. */
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid{gap:4px!important;flex:1 1 0!important;min-height:0!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid section{padding:2px 4px!important;gap:0!important;min-height:0!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid :is(h2,h3){flex:0 0 auto!important;line-height:1.15!important;padding:2px 0 3px!important;margin:0!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .of-stat-pair,:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid section>p{font-weight:750!important;line-height:1.05!important;padding:1px 0 0!important;gap:0!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .of-stat-pair b,:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid section>p b{line-height:1.05!important;overflow-wrap:normal!important;letter-spacing:0!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .of-rank-item,:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .co-rank{grid-template-columns:auto minmax(0,1fr) auto!important;gap:3px!important;min-height:0!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid :is(.v316-name,.v316-class,.v316-coins,.v316-rank-no){line-height:1.05!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .v316-who{min-height:0!important;gap:0!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .ach-stack{flex:1 1 0!important;min-height:0!important;align-items:stretch!important;justify-content:initial!important;grid-template-columns:minmax(0,1fr)!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .ach-row{height:auto!important;min-height:0!important;align-items:stretch!important;justify-content:flex-start!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .ach-icon{height:auto!important;min-height:0!important;align-self:stretch!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .ach-icon svg{display:block!important;width:100%!important;height:100%!important;max-height:none!important;max-width:none!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .ach-gray{opacity:.45!important;}
+:is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .ach-mult{align-self:center!important;}
+#co-dialog:has(#co-success:not([hidden])) #co-footer:not(:has(button:not([hidden]))){display:none!important;}
 `;document.head.append(style);
 const add=(n,c)=>n?.classList.add(...c.split(' '));
 let entry,head,grid,foot,header,entryHost,threshold,home,dialog;
@@ -153,19 +170,31 @@ function textWidth(el,size){const cs=getComputedStyle(el);v316Measure.font=`${cs
 function fitText(el,max,w){let a=0.5,b=Math.max(.5,max);for(let i=0;i<12;i++){const m=(a+b)/2;if(textWidth(el,m)<=Math.max(1,w))a=m;else b=m;}el.style.setProperty('font-size',Math.max(.5,Math.floor(a*10)/10)+'px','important');}
 function fitRanking(grid){
  const h=grid.clientHeight;if(!h)return;
- // Shared heading/stat label size scales from actual height, then verifies width.
- let base=Math.min(60,h*.068,grid.clientWidth/24);grid.style.setProperty('--grid-size',Math.max(4,base)+'px');
- for(let k=0;k<12;k++){if([...grid.querySelectorAll('h2,h3,.of-stat-pair>span')].every(e=>e.scrollWidth<=e.clientWidth+1))break;base*=.92;grid.style.setProperty('--grid-size',Math.max(3,base)+'px');}
- for(const panel of grid.querySelectorAll('section')){
-  const stats=panel.querySelectorAll('.of-stat-pair b,section>p b');for(const n of stats)fitText(n,Math.min(76,h*.10),panel.clientWidth-8);
+ // Match the approved ranking_test proportions, then fit each independent cell.
+ const panels=[...grid.querySelectorAll('section')];
+ let base=Math.min(h*.075, ...panels.map(p=>p.clientWidth/7));
+ grid.style.setProperty('--grid-size',Math.max(4,base)+'px');
+ for(const panel of panels){
+  const heading=panel.querySelector('h2,h3');if(heading)fitText(heading,Math.min(h*.075,panel.clientWidth/7),heading.clientWidth-2);
+  for(const label of panel.querySelectorAll('.of-stat-pair span'))fitText(label,Math.min(h*.061,panel.clientWidth/7),panel.clientWidth-8);
+  for(const stat of panel.querySelectorAll('section>p'))stat.style.setProperty('font-size',Math.min(h*.061,panel.clientWidth/7)+'px','important');
+  for(const n of panel.querySelectorAll('.of-stat-pair b,section>p b'))fitText(n,h*.105,panel.clientWidth-8);
   for(const row of panel.querySelectorAll('.of-rank-item,.co-rank')){
    const no=row.querySelector('.v316-rank-no'),who=row.querySelector('.v316-who'),name=row.querySelector('.v316-name'),cls=row.querySelector('.v316-class'),coins=row.querySelector('.v316-coins');if(!no||!who||!name||!cls||!coins)continue;
    const rh=row.clientHeight,rw=row.clientWidth;if(rh<=0||rw<=0)continue;
-   // Protect a three-character name; reserve a bounded width for the number.
-   const idealName=Math.min(68,rh*.50,rw*.29),noMax=Math.min(45,rh*.36);fitText(no,noMax,rw*.10);fitText(coins,Math.min(50,rh*.41),rw*.40);
-   const w=Math.max(1,who.clientWidth-1);fitText(name,idealName,w);fitText(cls,Math.min(32,rh*.22),w);
+   fitText(no,rh*.40,rw*.10);
+   // Reserve enough room for three large Chinese characters; shorten only the number if necessary.
+   const idealName=rh*.58, reserve=Math.min(rw*.51,textWidth(name,idealName));
+   fitText(coins,rh*.43,Math.max(rw*.26,rw-reserve-no.getBoundingClientRect().width-8));
+   const w=Math.max(1,who.clientWidth-1);
+   fitText(name,idealName,w);fitText(cls,rh*.30,w);
+   // Browser font metrics vary; enforce height after measuring the real boxes.
+   for(let j=0;j<16 && name.offsetHeight+cls.offsetHeight>rh;j++){
+    const target=cls.offsetHeight&&parseFloat(getComputedStyle(cls).fontSize)>rh*.20?cls:name;
+    const fs=parseFloat(getComputedStyle(target).fontSize);target.style.setProperty('font-size',Math.max(.5,fs-.5)+'px','important');
+   }
   }
-  for(const mult of panel.querySelectorAll('.ach-mult')){const r=mult.parentElement,ic=r.querySelector('.ach-icon');fitText(mult,Math.min(40,r.clientHeight*.72),r.clientWidth-(ic?.clientWidth||0)-4);}
+  for(const mult of panel.querySelectorAll('.ach-mult')){const r=mult.parentElement,ic=r.querySelector('.ach-icon');fitText(mult,r.clientHeight*.72,r.clientWidth-(ic?.clientWidth||0)-4);}
  }
 }
 
