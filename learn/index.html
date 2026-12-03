@@ -1857,6 +1857,7 @@
     
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
+        if(companionNativeShare)companionNativeShare.hidden=true;
         if (mp4RangeSession) videoPausedAt = mp4RangeSession.waitingRepeat ? mp4RangeSession.range.start : (mp4RangeSession.starting ? mp4RangeSession.target : video.currentTime);
         joy109ResumeOnVisible=currentCoreMode==='mode3'&&isGuideActive;
         stopMp4RangePlayback();
@@ -1869,6 +1870,11 @@
         }
         releaseMicrophoneResources();
       } else if (document.visibilityState === 'visible') {
+        if(companionNativeShare?.hidden && !hasEnteredReciting){
+          companionNativeShare=null;
+          scheduleCompanionFit();
+          return;
+        }
         setTimeout(() => {
           handleOrientationCheck();
           if (classicStorage.getItem('INDEPENDENT_UNLOCKED_DATE_V971') === getNormalizedDateStr()) {
@@ -3639,6 +3645,7 @@
     }
 
     let shareImageBusy = false;
+    let companionNativeShare=null;
     let shareBackgroundConfigReady = false;
     async function waitShareBackground(stage) {
       const raw = stage.style.backgroundImage;
@@ -3687,7 +3694,7 @@
         const width=box.clientWidth-parseFloat(bs.paddingLeft)-parseFloat(bs.paddingRight)-2;
         const blocks=[title,body,...(!long&&visibleFoot?[foot]:[])];
         for(let size=34;size>=6;size--){
-          const family=size>=30?'"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif", serif':'"Microsoft JhengHei", "Noto Sans TC", sans-serif';
+          const family=size>=28?'"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif", serif':'"Microsoft JhengHei", "Noto Sans TC", sans-serif';
           title.style.fontSize=(size+(long?2:4))+'px';title.style.fontFamily=family;
           body.style.fontSize=size+'px';body.style.fontFamily=family;
           if(!long){foot.style.fontSize=Math.min(12,size)+'px';foot.style.fontFamily='"Microsoft JhengHei", "Noto Sans TC", sans-serif';}
@@ -3791,13 +3798,23 @@
       const controls=document.createElement('div'),share=document.createElement('button'),close=document.createElement('button');
       share.textContent='分享至 LINE';share.className='line-share-v289';close.textContent='返回';
       let canShare=false;try{canShare=!!navigator.share&&!!navigator.canShare&&navigator.canShare({files:[file]});}catch(e){}
-      share.disabled=!canShare;if(!canShare)hint.textContent='此瀏覽器不支援圖片分享，請使用支援分享的手機瀏覽器。';share.onclick=async()=>{try{await navigator.share({files:[file]});}catch(e){if(e.name!=='AbortError')hint.textContent='分享未完成，請再試一次。';}};
-      close.onclick=()=>{overlay.remove();URL.revokeObjectURL(url);};
+      share.disabled=!canShare;if(!canShare)hint.textContent='此瀏覽器不支援圖片分享，請使用支援分享的手機瀏覽器。';
+      const dismiss=()=>{overlay.remove();URL.revokeObjectURL(url);scheduleCompanionFit();};
+      share.onclick=async()=>{
+        if(share.disabled)return;
+        share.disabled=true;close.disabled=true;
+        const session={hidden:false};companionNativeShare=session;
+        try{await navigator.share({files:[file],title:'歡喜背書陪伴卡'});dismiss();}
+        catch(e){if(e?.name!=='AbortError')hint.textContent='分享未完成，請再試一次。';}
+        finally{share.disabled=!canShare;close.disabled=false;
+          if(companionNativeShare===session&&!session.hidden){setTimeout(()=>{if(companionNativeShare===session&&!session.hidden)companionNativeShare=null;},2000);}
+        }
+      };
+      close.onclick=dismiss;
       controls.append(share,close);overlay.append(image,hint,controls);(document.fullscreenElement||document.webkitFullscreenElement||document.body).append(overlay);
     }
     async function shareScreenshotToLine() {
       if (shareImageBusy) return;
-      requestFullscreenMode();
       const actionsRow = document.getElementById('companionActionsRow');
       const sideRightGroup = document.getElementById('side-right-group');
       const cardStage = document.getElementById('cardStage');
