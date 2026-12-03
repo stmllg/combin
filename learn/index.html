@@ -1142,6 +1142,16 @@
 #companionActionsRow{container-type:inline-size;}
 #companionActionsRow button:not([hidden]){font-size:clamp(11px,min(6.1dvh,3.35cqw),48px)!important;font-weight:700!important;}
 .btn-side-line,.share-ready-v21 button.line-share-v289{background:#06C755!important;color:#fff!important;border-color:#06C755!important;}
+</style><style id="combin-v3174-card-layout">
+#textContainer,#textContainerLongCard{-webkit-text-size-adjust:100%;text-size-adjust:100%;box-sizing:border-box;overflow:hidden;}
+#textContainer{padding:3px 2px;}
+#textContainerLongCard{padding:8px;}
+#cardStage.share-output #textContainer,#cardStage.share-output #textContainerLongCard{bottom:3%!important;}
+#textContainer>div,#textContainerLongCard>div{box-sizing:border-box;flex:0 0 auto;min-width:0;max-width:100%;overflow-wrap:anywhere;}
+#cardContent,#longCardContent{overflow:visible;line-height:1.35;}
+#longCardHeader{line-height:1.2;}
+#cardIdInline,#longCardFooter{line-height:1.25;}
+#longCardFooter{left:8px;right:8px;bottom:5px;width:auto;}
 </style></head>
 <body>
 
@@ -3653,21 +3663,121 @@
       location.href=u.href;
     }
     function shareTimeout(p,ms,label){let t;return Promise.race([Promise.resolve(p),new Promise((_,reject)=>{t=setTimeout(()=>reject(new Error(label)),ms);})]).finally(()=>clearTimeout(t));}
+    // V3.1.7.4: only companion-card typography; do not modify recitation or storage.
+    function fitCompanionText(){
+      const stage=document.getElementById('cardStage');
+      if(!stage||!stage.clientWidth||!stage.clientHeight)return;
+      const share=stage.classList.contains('share-output');
+      const actions=document.getElementById('companionActionsRow');
+      const actionH=(!share&&actions&&actions.getClientRects().length)?actions.offsetHeight:0;
+      for(const long of [true,false]){
+        const box=document.getElementById(long?'textContainerLongCard':'textContainer');
+        if(!box||!box.getClientRects().length||getComputedStyle(box).display==='none')continue;
+        const title=document.getElementById(long?'longCardHeader':'cardTitle');
+        const body=document.getElementById(long?'longCardContent':'cardContent');
+        const foot=document.getElementById(long?'longCardFooter':'cardIdInline');
+        const visibleFoot=!!foot&&getComputedStyle(foot).display!=='none';
+        box.style.setProperty('bottom',Math.max(stage.clientHeight*(share?.03:.17),actionH+5)+'px','important');
+        if(long){
+          foot.style.fontSize='16px';
+          box.style.paddingBottom=(visibleFoot?Math.max(8,foot.offsetHeight+12):8)+'px';
+        }
+        const bs=getComputedStyle(box);
+        
+        const width=box.clientWidth-parseFloat(bs.paddingLeft)-parseFloat(bs.paddingRight)-2;
+        const blocks=[title,body,...(!long&&visibleFoot?[foot]:[])];
+        for(let size=34;size>=6;size--){
+          const family=size>=30?'"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif", serif':'"Microsoft JhengHei", "Noto Sans TC", sans-serif';
+          title.style.fontSize=(size+(long?2:4))+'px';title.style.fontFamily=family;
+          body.style.fontSize=size+'px';body.style.fontFamily=family;
+          if(!long){foot.style.fontSize=Math.min(12,size)+'px';foot.style.fontFamily='"Microsoft JhengHei", "Noto Sans TC", sans-serif';}
+          else {foot.style.fontFamily=family; if(visibleFoot)box.style.paddingBottom=Math.max(8,foot.offsetHeight+12)+'px';}
+          const height=blocks.reduce((n,el)=>{const st=getComputedStyle(el);return n+Math.max(el.offsetHeight,el.scrollHeight)+parseFloat(st.marginTop)+parseFloat(st.marginBottom);},0);
+          const available=box.clientHeight-parseFloat(bs.paddingTop)-parseFloat(bs.paddingBottom)-4;
+          if(height<=available&&blocks.every(el=>el.scrollWidth<=width+2))break;
+        }
+      }
+    }
+    let cardFitFrame=0;
+    function scheduleCompanionFit(){
+      if(cardFitFrame)cancelAnimationFrame(cardFitFrame);
+      cardFitFrame=requestAnimationFrame(()=>{cardFitFrame=0;fitCompanionText();});
+    }
+    function initCompanionFitObserver(){
+      const stage=document.getElementById('cardStage'),actions=document.getElementById('companionActionsRow');
+      if(typeof ResizeObserver==='function'){
+        const observer=new ResizeObserver(scheduleCompanionFit);
+        if(stage)observer.observe(stage);if(actions)observer.observe(actions);
+      }
+      window.addEventListener('resize',scheduleCompanionFit);
+      document.addEventListener('fullscreenchange',scheduleCompanionFit);
+      document.addEventListener('webkitfullscreenchange',scheduleCompanionFit);
+      if(document.fonts){document.fonts.ready.then(scheduleCompanionFit);document.fonts.addEventListener?.('loadingdone',scheduleCompanionFit);}
+    }
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initCompanionFitObserver,{once:true});else initCompanionFitObserver();
+
+    // Wrap complete lines using Canvas measurements, never individual DOM glyph coordinates.
+    function companionCanvasLines(ctx,text,width){
+      const lines=[];
+      for(const paragraph of String(text||'').replace(/\r\n?/g,'\n').split('\n')){
+        let line='';
+        for(const ch of paragraph){
+          if(line&&ctx.measureText(line+ch).width>width){lines.push(line);line=ch;}
+          else line+=ch;
+        }
+        lines.push(line);
+      }
+      return lines;
+    }
+    function drawCompanionCanvasText(ctx,stage){
+      const sw=stage.clientWidth,sh=stage.clientHeight;
+      for(const long of [true,false]){
+        const box=document.getElementById(long?'textContainerLongCard':'textContainer');
+        if(!box||!box.getClientRects().length||getComputedStyle(box).display==='none')continue;
+        const bs=getComputedStyle(box),px=parseFloat(bs.paddingLeft),py=parseFloat(bs.paddingTop);
+        const x=box.offsetLeft+px+2,top=box.offsetTop+py+2;
+        const width=box.clientWidth-px-parseFloat(bs.paddingRight)-4;
+        const height=box.clientHeight-py-parseFloat(bs.paddingBottom)-4;
+        const ids=long?['longCardHeader','longCardContent']:['cardTitle','cardContent','cardIdInline'];
+        const elements=ids.map(id=>document.getElementById(id)).filter(el=>el&&el.textContent&&getComputedStyle(el).display!=='none');
+        let layout=[],total=0;
+        for(let scale=1;scale>=.19;scale-=.025){
+          layout=elements.map(el=>{
+            const st=getComputedStyle(el),base=parseFloat(st.fontSize),size=base*scale;
+            const font=`${st.fontWeight} ${size}px ${st.fontFamily}`;
+            ctx.font=font;
+            const lines=companionCanvasLines(ctx,el.textContent,width);
+            const lh=Math.max(size*1.2,(parseFloat(st.lineHeight)||base*1.35)*scale);
+            return {font,lines,lh,color:st.color,align:st.textAlign,mt:parseFloat(st.marginTop)||0,mb:parseFloat(st.marginBottom)||0};
+          });
+          total=layout.reduce((n,b)=>n+b.lines.length*b.lh+b.mt+b.mb,0);
+          if(total<=height)break;
+        }
+        if(total>height)throw new Error('法語文字超出圖片範圍');
+        let y=top+Math.max(0,(height-total)/2);
+        ctx.textBaseline='alphabetic';ctx.shadowColor='rgba(255,255,255,.9)';ctx.shadowBlur=2;ctx.shadowOffsetY=1;
+        for(const b of layout){
+          ctx.font=b.font;ctx.fillStyle=b.color;ctx.textAlign=b.align==='right'?'right':b.align==='center'?'center':'left';
+          const tx=ctx.textAlign==='right'?x+width:ctx.textAlign==='center'?x+width/2:x;
+          y+=b.mt;
+          for(const line of b.lines){
+            const m=ctx.measureText(line||'國');
+            const ascent=m.actualBoundingBoxAscent||b.lh*.65,descent=m.actualBoundingBoxDescent||b.lh*.15;
+            ctx.fillText(line,tx,y+(b.lh+ascent-descent)/2);y+=b.lh;
+          }
+          y+=b.mb;
+        }
+      }
+    }
     async function captureCompanionCard(stage){
-      const rect=stage.getBoundingClientRect();if(!rect.width||!rect.height)throw new Error('陪伴卡尚未顯示');
       const match=stage.style.backgroundImage.match(/^url\(["']?(.*?)["']?\)$/);if(!match)throw new Error('陪伴卡背景未載入');
       const img=new Image();img.src=match[1];await shareTimeout(new Promise((ok,fail)=>{if(img.complete&&img.naturalWidth)return ok();img.onload=ok;img.onerror=fail;}),12000,'背景圖片載入逾時');
       if(document.fonts?.ready)await shareTimeout(document.fonts.ready,1500,'字型等待逾時').catch(()=>{});
-      const c=document.createElement('canvas');c.width=1200;c.height=Math.round(1200*rect.height/rect.width);const ctx=c.getContext('2d');if(!ctx)throw new Error('無法建立畫布');
-      ctx.drawImage(img,0,0,c.width,c.height);ctx.scale(c.width/rect.width,c.height/rect.height);
-      for(const id of ['longCardHeader','longCardContent','cardTitle','cardContent','cardIdInline']){
-        const el=document.getElementById(id);if(!el||!el.getClientRects().length)continue;
-        const st=getComputedStyle(el);if(st.visibility==='hidden'||st.display==='none')continue;
-        ctx.font=`${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;ctx.fillStyle=st.color;ctx.textAlign='left';ctx.textBaseline='middle';
-        ctx.shadowColor='rgba(255,255,255,.9)';ctx.shadowBlur=2;ctx.shadowOffsetY=1;
-        const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let text;
-        while((text=walker.nextNode())){let offset=0;const range=document.createRange();for(const ch of text.data){range.setStart(text,offset);offset+=ch.length;range.setEnd(text,offset);if(!ch.trim())continue;const b=range.getBoundingClientRect();if(b.width&&b.height)ctx.fillText(ch,b.left-rect.left,b.top-rect.top+b.height/2);}}
-      }
+      fitCompanionText();
+      const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)throw new Error('陪伴卡尚未顯示');
+      const c=document.createElement('canvas');c.width=1200;c.height=Math.round(1200*h/w);const ctx=c.getContext('2d');if(!ctx)throw new Error('無法建立畫布');
+      ctx.drawImage(img,0,0,c.width,c.height);ctx.scale(c.width/w,c.height/h);
+      drawCompanionCanvasText(ctx,stage);
       return c;
     }
     async function captureCardReliable(stage,options){
@@ -3797,6 +3907,7 @@
         shareImageBusy = false;
         if (actionsRow) actionsRow.style.display = previousActionsDisplay;
         if (sideRightGroup) sideRightGroup.style.display = previousSideDisplay;
+        scheduleCompanionFit();
       }
     }
 
@@ -5481,51 +5592,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
 
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            const cardH = (cardStage && cardStage.clientHeight > 50 ? cardStage.clientHeight : 600);
-            const maxH = cardH * 0.94 - 28;
-            let size = 34;
-            const minSize = 14;
-
-            let targetFont = size >= 30 
-              ? '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif", serif' 
-              : '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-
-            if (cardTitle) {
-              cardTitle.style.fontSize = (size + 4) + "px";
-              cardTitle.style.fontFamily = targetFont;
-            }
-            if (cardContent) {
-              cardContent.style.fontSize = size + "px";
-              cardContent.style.fontFamily = targetFont;
-            }
-            if (cardIdInline) {
-              cardIdInline.style.fontSize = "12px";
-              cardIdInline.style.fontFamily = '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-            }
-
-            let tH = (cardTitle ? cardTitle.offsetHeight : 0) + (cardContent ? cardContent.offsetHeight : 0) + (cardIdInline ? cardIdInline.offsetHeight : 0);
-
-            while (tH > maxH && size > minSize) {
-              size--;
-              targetFont = size >= 30 
-                ? '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif", serif' 
-                : '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-
-              if (cardTitle) {
-                cardTitle.style.fontSize = (size + 4) + "px";
-                cardTitle.style.fontFamily = targetFont;
-              }
-              if (cardContent) {
-                cardContent.style.fontSize = size + "px";
-                cardContent.style.fontFamily = targetFont;
-              }
-              if (cardIdInline) {
-                cardIdInline.style.fontSize = "12px";
-                cardIdInline.style.fontFamily = '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-              }
-
-              tH = (cardTitle ? cardTitle.offsetHeight : 0) + (cardContent ? cardContent.offsetHeight : 0) + (cardIdInline ? cardIdInline.offsetHeight : 0);
-            }
+            fitCompanionText();
 
             if (bottomRightBadge) bottomRightBadge.style.display = 'none';
             if (cardStage) {
@@ -5585,51 +5652,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
 
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
-              const cardH = (cardStage && cardStage.clientHeight > 50 ? cardStage.clientHeight : 600);
-              const maxH = cardH * 0.94 - 28;
-              let size = 34;
-              const minSize = 14;
-
-              let targetFont = size >= 30 
-                ? '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif", serif' 
-                : '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-
-              if (cardTitle) {
-                cardTitle.style.fontSize = (size + 4) + "px";
-                cardTitle.style.fontFamily = targetFont;
-              }
-              if (cardContent) {
-                cardContent.style.fontSize = size + "px";
-                cardContent.style.fontFamily = targetFont;
-              }
-              if (cardIdInline) {
-                cardIdInline.style.fontSize = "12px";
-                cardIdInline.style.fontFamily = '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-              }
-
-              let tH = (cardTitle ? cardTitle.offsetHeight : 0) + (cardContent ? cardContent.offsetHeight : 0) + (cardIdInline ? cardIdInline.offsetHeight : 0);
-
-              while (tH > maxH && size > minSize) {
-                size--;
-                targetFont = size >= 30 
-                  ? '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif", serif' 
-                  : '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-
-                if (cardTitle) {
-                  cardTitle.style.fontSize = (size + 4) + "px";
-                  cardTitle.style.fontFamily = targetFont;
-                }
-                if (cardContent) {
-                  cardContent.style.fontSize = size + "px";
-                  cardContent.style.fontFamily = targetFont;
-                }
-                if (cardIdInline) {
-                  cardIdInline.style.fontSize = "12px";
-                  cardIdInline.style.fontFamily = '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-                }
-
-                tH = (cardTitle ? cardTitle.offsetHeight : 0) + (cardContent ? cardContent.offsetHeight : 0) + (cardIdInline ? cardIdInline.offsetHeight : 0);
-              }
+              fitCompanionText();
             });
           });
 
@@ -5728,51 +5751,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
 
             requestAnimationFrame(() => {
               requestAnimationFrame(() => {
-                const longStyle = textContainerLong ? getComputedStyle(textContainerLong) : null;
-                const maxH = (textContainerLong && textContainerLong.clientHeight > 50 ? textContainerLong.clientHeight : 380) - (longStyle ? parseFloat(longStyle.paddingTop) + parseFloat(longStyle.paddingBottom) : 40) - 4;
-                let size = 34;
-                const minSize = 14;
-
-                let targetFont = size >= 30 
-                  ? '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif", serif' 
-                  : '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-
-                if (longHeader) {
-                  longHeader.style.fontSize = (size + 2) + "px";
-                  longHeader.style.fontFamily = targetFont;
-                }
-                if (longContent) {
-                  longContent.style.fontSize = size + "px";
-                  longContent.style.fontFamily = targetFont;
-                }
-                if (longFooter) {
-                  longFooter.style.fontSize = "16px";
-                  longFooter.style.fontFamily = targetFont;
-                }
-
-                let totalH = (longHeader ? longHeader.offsetHeight : 0) + (longContent ? longContent.scrollHeight : 0) + 2;
-
-                while (totalH > maxH && size > minSize) {
-                  size--;
-                  targetFont = size >= 30 
-                    ? '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif", serif' 
-                    : '"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-
-                  if (longHeader) {
-                    longHeader.style.fontSize = (size + 2) + "px";
-                    longHeader.style.fontFamily = targetFont;
-                  }
-                  if (longContent) {
-                    longContent.style.fontSize = size + "px";
-                    longContent.style.fontFamily = targetFont;
-                  }
-                  if (longFooter) {
-                    longFooter.style.fontSize = "16px";
-                    longFooter.style.fontFamily = targetFont;
-                  }
-
-                  totalH = (longHeader ? longHeader.offsetHeight : 0) + (longContent ? longContent.scrollHeight : 0) + 2;
-                }
+                fitCompanionText();
 
                 const paddedImgNum = String(currentTeacherBgNum).padStart(2, '0');
                 if (cardStage) {
