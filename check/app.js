@@ -7,7 +7,7 @@ const inLine=/\bLine\//i.test(navigator.userAgent);const clean=s=>Recite.clean(s
 let voiceDiag=null,voiceDiagOwner=null,retryToneEpoch=-1;
 function voiceDiagAllowed(){try{const p=window.CombinAccount?.ledger('combin_check_formal_offering_v41_clean')?.profile;const id=p?.demo===true&&p.id?p.id:null;if(id!==voiceDiagOwner){voiceDiag=null;voiceDiagOwner=id;}return !!id;}catch(_){voiceDiag=null;voiceDiagOwner=null;return false;}}
 function voiceDiagRecord(kind,data={}){if(!voiceDiag)return;const a=voiceDiag.events;if(a.length>=12000){a.shift();voiceDiag.truncated++;}a.push({t_ms:Math.round(clock()*100)/100,kind,...data});}
-function voiceDiagBegin(){voiceDiag=null;if(command||!voiceDiagAllowed())return;const t=media?.getAudioTracks()[0]?.getSettings?.()||{};voiceDiag={version:'V3.1.6.8',started_at:new Date().toISOString(),user_agent:navigator.userAgent,sample_rate:ctx.sampleRate,track:{sampleRate:t.sampleRate,channelCount:t.channelCount,echoCancellation:t.echoCancellation,noiseSuppression:t.noiseSuppression,autoGainControl:t.autoGainControl},threshold:+$('threshold').value,truncated:0,events:[]};}
+function voiceDiagBegin(){voiceDiag=null;if(command||!voiceDiagAllowed())return;const t=media?.getAudioTracks()[0]?.getSettings?.()||{};voiceDiag={version:'V3.1.6.9',started_at:new Date().toISOString(),user_agent:navigator.userAgent,sample_rate:ctx.sampleRate,track:{sampleRate:t.sampleRate,channelCount:t.channelCount,echoCancellation:t.echoCancellation,noiseSuppression:t.noiseSuppression,autoGainControl:t.autoGainControl},threshold:+$('threshold').value,truncated:0,events:[]};}
 async function voiceDiagShare(){if(!voiceDiagAllowed())return;if(!voiceDiag){alert('請先開始驗誦，再分享語音檢測報告。');return;}const content=JSON.stringify(voiceDiag,null,2),name='COMBIN_語音檢測_'+Date.now()+'.txt';try{const file=new File([content],name,{type:'text/plain'});if(navigator.canShare?.({files:[file]})&&navigator.share){await navigator.share({files:[file],title:'COMBIN 語音檢測'});return;}}catch(e){if(e?.name==='AbortError')return;}
  const d=document.createElement('dialog');const title=document.createElement('h2');title.textContent='語音檢測報告';const a=document.createElement('textarea');a.readOnly=true;a.value=content;const b=document.createElement('button');b.textContent='下載 TXT';b.onclick=()=>{const u=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));const link=document.createElement('a');link.href=u;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(u),30000);};const c=document.createElement('button');c.textContent='複製報告';c.onclick=async()=>{try{await navigator.clipboard.writeText(content);c.textContent='已複製';}catch(_){a.focus();a.select();}};const x=document.createElement('button');x.textContent='關閉';x.onclick=()=>d.close();d.append(title,a,b,c,x);d.addEventListener('close',()=>d.remove());(document.fullscreenElement||document.body).append(d);d.showModal();}
 
@@ -25,7 +25,7 @@ function pauseShow(r,mode){if(r.pause?.mode===mode)return;const t=clock();r.paus
 function pauseClear(r,reason){if(!r?.pause)return;voiceDiagRecord('pause_clear',{sid:sid+1,mode:r.pause.mode,reason});r.pause=null;pauseHide();}
 function pauseProgress(r,text){if(!r||!text||text===r.pauseText)return;r.pauseText=text;r.progressAt=clock();pauseClear(r,'text_progress');}
 function pauseTick(m,r,t){if(!armed||!r||r.epoch!==epoch||r.finished||line()?.pinyin_syllables.length<=1)return false;
- const voiced=m.voiced??(m.level>=6);if(voiced){r.pauseRun=(r.pauseRun||0)+1;if(r.pauseRun>=3){r.lastVoiceAt=t;if(!anchor||t-roundStarted>=350)r.hasVoice=true;}}else r.pauseRun=0;
+ const voiced=m.voiced??(m.level>=6);if(voiced){r.pauseRun=(r.pauseRun||0)+1;if(r.pauseRun>=3){r.lastVoiceAt=t;if(!anchor||t-Math.max(roundStarted,anchor.tailAt||0)>=350)r.hasVoice=true;}}else r.pauseRun=0;
  const local=wholeText.length>(anchor?.pos??cut)||!!r.text;const begun=local||r.hasVoice;
  if(r.pause?.mode==='idle'&&(begun||voiced))pauseClear(r,'voice_or_text');
  const base=Math.max(r.progressAt??roundStarted,r.lastVoiceAt??roundStarted);
@@ -72,11 +72,28 @@ function boundaryMatch(raw,a,target){
   }
  }return best;
 }
+// V3.1.6.9: attribute only unambiguous delayed suffixes to the passed sentence.
+function lateTail(raw,a,target){
+ if(!a.tail?.length||raw.length<=a.pos||raw.slice(0,a.pos)!==lastCutText.slice(0,a.pos))return 0;
+ let n=0;for(let j=0;j<a.tail.length&&a.pos+j<raw.length;j++){
+  const c=raw[a.pos+j],py=dict[c]||c;
+  // A possible current-sentence head (including a missed first syllable) is never discarded.
+  if(target.pinyin_syllables.slice(0,3).some(x=>Recite.weight(x,py)>=.8))break;
+  if(Recite.weight(a.tail[j],py)<.8)break;n++;
+ }return n;
+}
 function streamResult(text,final=false){if(command){decision(text,final);return;}if(!recording||!armed)return;
- const raw=clean(text);if(anchor&&raw.length>anchor.pos&&raw!==wholeText)pauseProgress(adaptive.round,raw.slice(anchor.pos));wholeText=raw;if(line().pinyin_syllables.length===1)return;
+ const raw=clean(text),changed=raw!==wholeText;wholeText=raw;if(line().pinyin_syllables.length===1)return;
  if(anchor){const hit=boundaryMatch(raw,anchor,line());if(hit){cut=hit.k;lastCutText=raw;voiceDiagRecord('segment_anchor',{sid:sid+1,cut,provisional:anchor.pos,matched:hit.len,missing_head:hit.skip});anchor=null;}
- else if(raw.length>=anchor.pos+5||final){cut=Math.min(anchor.pos,raw.length);lastCutText=raw;voiceDiagRecord('segment_fallback',{sid:sid+1,cut,final});anchor=null;}
- else return;}
+ else {
+  const count=lateTail(raw,anchor,line());if(count){const before=anchor.pos;anchor.pos+=count;anchor.floor=Math.max(anchor.floor,anchor.pos);anchor.tail=anchor.tail.slice(count);anchor.tailAt=clock();cut=anchor.pos;lastCutText=raw;
+   voiceDiagRecord('segment_late_tail',{sid:sid+1,previous_sid:sid,from:before,to:cut,text:raw.slice(before,cut)});
+   if(raw.length===cut){const r=adaptive.round;pauseClear(r,'previous_tail');if(r){r.hasVoice=false;r.pauseRun=0;r.lastVoiceAt=null;r.progressAt=null;r.pauseText='';r.anchorVoice=0;r.anchorVoiceAt=null;r.anchorTextAt=null;r.voiceAt=null;r.voiceRun=0;r.voiceChunks=0;}return;}
+  }
+  if(raw.length>anchor.pos&&changed)pauseProgress(adaptive.round,raw.slice(anchor.pos));
+  if(raw.length>=anchor.pos+5||final){cut=Math.min(anchor.pos,raw.length);lastCutText=raw;voiceDiagRecord('segment_fallback',{sid:sid+1,cut,final});anchor=null;}
+  else return;
+ }}
  if(raw.length<cut|| (cut&&lastCutText&&raw.slice(0,cut)!==lastCutText.slice(0,cut))){voiceDiagRecord('segment_revision',{sid:sid+1,cut});decision('',true,'prefix_revision');return;}
  const local=raw.slice(cut);if(!local&&!final)return;decision(local,final);
 }
@@ -85,7 +102,7 @@ function safeSilence(m){if(command||!recording||!armed)return;const raw=clean(m.
  if(!anchor&&raw===wholeText&&raw.length===cut&&cut>0){worker.postMessage({type:'safe-cut',epoch,sid:streamSid,text:raw});return;}
  if(raw.length>cut){const before=sid;streamResult(raw,false);if(armed&&sid===before&&raw===wholeText&&raw.length>cut)pauseShow(adaptive.round,'partial');}
 }
-function decision(text,final=false,reason=''){if(command){commandDecision(text,final);return;}if(!recording||!armed||line().pinyin_syllables.length===1)return;const n=line().pinyin_syllables.length;const next=verses[sid+1];if(next&&text.length>Math.max(2,n-3)){for(let k=Math.max(2,n-3);k<text.length&&k<=n+2;k++){const probe=new Recite.Core(dict).decide(line(),text.slice(0,k),false,+$('threshold').value,clock());if(probe.action==='pass'&&boundaryMatch(text,{floor:k,pos:k},next)?.k===k){text=text.slice(0,k);break;}}}lastResult=text;$('result').textContent=text;const r=core.decide(line(),text,final,+$('threshold').value,clock());adaptDecision(text,r,reason);renderAlignment(r);window.Panel?.observe(r,text);log('decision',{sid:sid+1,text,final,score:r.score,threshold:r.threshold,tail:r.tailHit,action:r.action,elapsed:clock()-roundStarted,...(reason?{reason}:{})});if(r.action==='pass'){const oldCut=cut,used=clean(r.acceptedText||text).length;cut+=used;lastCutText=wholeText;anchor={floor:Math.max(oldCut+1,oldCut+Math.max(0,...r.alignment.filter(x=>x.targetPos>0&&x.weight>=.45).map(x=>x.heardPos))),pos:cut};voiceDiagRecord('segment_pass',{sid:sid+1,from:oldCut,to:cut,remaining:wholeText.length-cut});armed=false;advance();if(armed&&wholeText.length>cut)streamResult(wholeText,false);}else if(r.action==='fail'){errors++;window.Panel?.failed();log('fail',{sid:sid+1,text,score:r.score});status('請安靜，等待重念提示');reset({quiet:true,clean:true,retry:true,pause:550});}}
+function decision(text,final=false,reason=''){if(command){commandDecision(text,final);return;}if(!recording||!armed||line().pinyin_syllables.length===1)return;const n=line().pinyin_syllables.length;const next=verses[sid+1];if(next&&text.length>Math.max(2,n-3)){for(let k=Math.max(2,n-3);k<text.length&&k<=n+2;k++){const probe=new Recite.Core(dict).decide(line(),text.slice(0,k),false,+$('threshold').value,clock());if(probe.action==='pass'&&boundaryMatch(text,{floor:k,pos:k},next)?.k===k){text=text.slice(0,k);break;}}}lastResult=text;$('result').textContent=text;const r=core.decide(line(),text,final,+$('threshold').value,clock());adaptDecision(text,r,reason);renderAlignment(r);window.Panel?.observe(r,text);log('decision',{sid:sid+1,text,final,score:r.score,threshold:r.threshold,tail:r.tailHit,action:r.action,elapsed:clock()-roundStarted,...(reason?{reason}:{})});if(r.action==='pass'){const oldCut=cut,used=clean(r.acceptedText||text).length;cut+=used;lastCutText=wholeText;anchor={floor:Math.max(oldCut+1,oldCut+Math.max(0,...r.alignment.filter(x=>x.targetPos>0&&x.weight>=.45).map(x=>x.heardPos))),pos:cut,tail:line().pinyin_syllables.slice(Math.max(n-2,...r.alignment.filter(x=>x.targetPos>0&&x.weight>=.45).map(x=>x.targetPos)))};voiceDiagRecord('segment_pass',{sid:sid+1,from:oldCut,to:cut,remaining:wholeText.length-cut});armed=false;advance();if(armed&&wholeText.length>cut)streamResult(wholeText,false);}else if(r.action==='fail'){errors++;window.Panel?.failed();log('fail',{sid:sid+1,text,score:r.score});status('請安靜，等待重念提示');reset({quiet:true,clean:true,retry:true,pause:550});}}
 async function stop(){command=false;adaptive.active=false;clearInterval(commandTimer);recording=false;releaseWake();block();stopTone();if(node){node.port.onmessage=null;node.disconnect();}source?.disconnect();media?.getTracks().forEach(t=>{t.onended=null;t.stop();});if(ctx)await ctx.close().catch(()=>{});ctx=media=node=source=null;window.Panel?.stopped();controls();log('stop',{received,dropped,maxPending,passes,errors});}
 let modelBootJob=null,modelBootTimer=null,lastModelError='';
 function prepareModel(){if(blocked||worker||!dict||modelBootJob)return;bootError=false;controls();status('正在準備背書，檢查本機模型…');
