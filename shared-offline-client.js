@@ -7,7 +7,7 @@ const publicCache='combin-shared-public-assets-v1',shellCache='combin-shared-pro
 const line=/\bLine\//i.test(navigator.userAgent);
 const can=!line&&'serviceWorker'in navigator&&'caches'in window;
 const lib=['https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js','https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.worker.min.js','https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'];
-const rootShell=['index.html','manifest.webmanifest','entry-sw.js','shared-offline-client.js','shared-offline-worker.js','shared-account.js','shared-offering-ui.js'];
+const rootShell=['index.html','manifest.webmanifest','entry-sw.js','shared-offline-client.js','shared-offline-worker.js','shared-account.js','shared-account-card.js','entry-account.js','shared-offering-ui.js'];
 const modelShell=['speech_models/model-loader-worker.js','speech_models/model-manager.js','speech_models/model-manifest.json'];
 const checkShell=['check/index.html','check/ui.css','check/android.css','check/apple.css','check/platform.js','check/recite-core.js','classic-discovery.js','check/app.js','check/offering.js','check/offering.css','check/panel.js','check/worker.js','check/pcm-worklet.js','check/aspiration.webp','check/pinyin.json','check/icon.svg','check/manifest.webmanifest'];
 const greenShell=['green/green_index.html','green/green_manifest.webmanifest','green/green-sw.js','shared-offline-client.js','shared-offline-worker.js','shared-account.js'];
