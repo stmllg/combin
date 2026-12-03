@@ -1,0 +1,5 @@
+COMBIN V3.1.7.8 — CHECK 啟動順序 / GREEN 帳號卡入口
+基礎：V3.1.7.7 HTML、V3.1.7.3 CHECK app/panel/worker。
+CHECK：系統準備畫面不再使用大乘發心背景或動畫；選定經文且對話框關閉後才顯示大乘發心。舊 unlocked 回呼不再重開經文對話框。app.js / worker.js 原樣附上，辨識、評分、木魚不改。
+GREEN：帳號設定的頁籤新增「讀取相簿帳號卡」，直接進入登入模式並呼叫原有共用 OCR 選圖及登入流程。保留 V3.1.7.7 共用 OCR 腳本，不改帳號與雲端驗證。
+更新：覆蓋 check/index.html、check/panel.js、check/app.js、check/worker.js、green/green_index.html。前提為已更新 V3.1.7.7（含根目錄 shared-account-card.js 等檔案）。LEARN、根目錄、雲端、教材不動；不需清除快取。手機實測仍必要。

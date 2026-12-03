@@ -1077,6 +1077,12 @@
 #of-recovery-code{font-size:clamp(20px,min(5.5dvh,5vw),40px);line-height:1.2;max-width:100%;}
 #of-copy-recovery{font-size:clamp(17px,5dvh,32px);padding:clamp(5px,1.6dvh,14px) 18px;}
 .of-profile-panel:has(#of-profile-save[hidden]) .of-profile-tabs{display:none;}
+/* V3.1.7.8: make account-card recovery visible before entering the login tab. */
+#green-card-recover{background:#287b40!important;color:#fff!important;white-space:nowrap;}
+#of-login-fields #combin-card-recover{display:none!important;}
+#of-profile-panel .of-profile-tabs{flex-wrap:wrap;}
+#of-profile-panel{overflow-y:auto;}
+
 .of-profile-panel:has(#of-profile-save[hidden]) .of-recovery{flex:1;justify-content:center;}
 .of-entry-count{font-size:clamp(20px,6dvh,36px);}.of-entry-count strong{font-size:clamp(32px,10dvh,64px);}
 .of-entry-user span,#of-profile-open,#offering-modal-overlay .btn-dedication-long{font-size:clamp(17px,5dvh,32px);}
@@ -1472,7 +1478,7 @@ layout();
       </div>
       <div id="of-profile-panel" class="of-profile-panel" hidden>
         <div class="of-profile-titlebar"><strong id="of-profile-title">建立個人精進帳號</strong><span id="of-account-id"></span></div>
-        <div class="of-profile-tabs"><button id="of-mode-register" class="of-light-btn">建立新帳號</button><button id="of-mode-login" class="of-light-btn">已有帳號／登入</button><button id="of-new-short" class="of-light-btn" hidden>改用新帳號</button></div>
+        <div class="of-profile-tabs"><button id="of-mode-register" class="of-light-btn">建立新帳號</button><button id="of-mode-login" class="of-light-btn">已有帳號／登入</button><button id="green-card-recover" type="button" class="of-main-btn">讀取相簿帳號卡</button><button id="of-new-short" class="of-light-btn" hidden>改用新帳號</button></div>
         <div id="of-register-fields" class="of-profile-fields">
           <label>精進暱稱<input id="input-user-name" type="text" maxlength="24" placeholder="歡喜行者" autocomplete="nickname"></label>
           <label>學習班級（可用代稱）<input id="input-class-id" type="text" maxlength="40" placeholder="廣論301班" autocomplete="off"></label>
@@ -5251,7 +5257,7 @@ async function ofRequest291Original(payload,diagCtx) {
 function ofSetText(id,text) { ofEl(id).textContent=String(text); }
 function ofSetBusy(busy) {
   offeringBusy=busy;
-  for(const id of ['btn-confirm-offering','btn-cancel-offering','btn-play-dedication','of-profile-open','of-profile-save','of-profile-back','of-mode-register','of-mode-login','of-new-short']) { const el=ofEl(id); if(el) el.disabled=busy; }
+  for(const id of ['btn-confirm-offering','btn-cancel-offering','btn-play-dedication','of-profile-open','of-profile-save','of-profile-back','of-mode-register','of-mode-login','of-new-short','green-card-recover']) { const el=ofEl(id); if(el) el.disabled=busy; }
   ofEl('btn-confirm-offering').textContent=busy?'處理中…':'確認供養';
   ofEl('of-profile-save').textContent=busy?'處理中…':(offeringProfileMode==='login'?'登入':offeringProfileMode==='edit'?'儲存':'確認建立');
 }
@@ -5427,6 +5433,15 @@ ofEl('of-entry-name').addEventListener('click',()=>{if(ofRead().profile)ofShowPr
 ofEl('of-profile-open').addEventListener('click',()=>ofShowProfile(ofRead().profile?'edit':'register'));
 ofEl('of-mode-register').addEventListener('click',()=>ofShowProfile('register'));
 ofEl('of-mode-login').addEventListener('click',()=>ofShowProfile('login'));
+/* Use the exact same OCR/file-picker and validated login path as LEARN. */
+ofEl('green-card-recover').addEventListener('click',()=>{
+  if(offeringBusy)return;
+  const recover=ofEl('combin-card-recover');
+  if(recover?.disabled)return;
+  if(offeringProfileMode!=='login')ofShowProfile('login');
+  if(!recover){ofSetText('of-profile-hint','帳號卡工具尚未載入，請確認網路後重試，或手動登入。');return;}
+  recover.click();
+});
 ofEl('of-new-short').addEventListener('click',()=>CombinAccount.actionLock(async()=>{
   if(offeringBusy)return;
   try{const s=ofRead();if(!s.profile||s.profile.id.length<=8)return;
