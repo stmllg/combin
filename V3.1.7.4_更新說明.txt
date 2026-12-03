@@ -1,6 +1,0 @@
-COMBIN V3.1.7.4 法語排版修正版
-基礎：使用者上傳 learn.zip 的 learn/index.html。
-只覆蓋 learn/index.html；勿刪除資料夾或清除快取。
-修改：依卡片實際高度與按鍵、背書天數預留空間縮字；全螢幕、尺寸及字型變化重新排版；LINE Canvas 改整行繪製，不再讀逐字 Range 座標；保留兩張合併及原400KB壓縮。
-保留其他功能及JSON。
-檢查：全部內嵌JS node --check 通過；Chromium獨立卡片測試，三種尺寸、一般與分享模式、兩類各25筆最長法語，共300組，無檢測到正文越界或與下方欄位重疊，Canvas繪製無例外。此非完整網站整合測試，未實測Android/iPhone或LINE分享。極長法語在小畫面可能縮至14px以下。

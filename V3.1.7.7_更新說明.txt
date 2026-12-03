@@ -1,5 +1,0 @@
-COMBIN V3.1.7.7 首次使用流程測試版
-根目錄新增 entry-account.js、shared-account-card.js（若已有則覆蓋）；覆蓋 index.html、shared-offline-client.js、shared-offline-worker.js。三套子程式 HTML 沿用 V3.1.7.6，因尚未安裝該版，亦需覆蓋。
-首次入口先確認共用帳號，建立、手動登入或讀取舊卡，完成才顯示原安裝引導。LINE、外部瀏覽器、PWA 可能隔離儲存，若再次要求登入，請讀原卡而非建立新帳號。不傳遞密碼於網址。
-不改雲端、不改辨識、供養核心。根目錄與離線程式基礎為上傳的 Github_combin-main.zip（2026-12-02），三套 HTML 基礎為 V3.1.7.6。
-測試：JS 語法、5 組模擬帳號流程、三套 HTML 位元組一致、ZIP 完整性。未實測手機、LINE、OCR 或正式雲端登入。OCR 首次須連網下載英文模型。
