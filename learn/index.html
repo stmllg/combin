@@ -37,7 +37,7 @@
   </script>
 
   <script src="../shared-offline-client.js"></script>
-  <script src="../shared-account.js?v=02084"></script><script src="../shared-account-card.js?v=03176" defer></script><script src="../shared-offering-ui.js?v=03161" defer></script>
+  <script src="../shared-account.js?v=02084"></script><script src="../shared-account-card.js?v=031724" defer></script><script src="../shared-offering-ui.js?v=03161" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
@@ -5187,6 +5187,7 @@ async function ofConfirmLocked() {
     if(data.status!=='ok'||accepted.size!==ids.length)throw new Error('unconfirmed');
     // Acknowledged ledger is already saved; a ranking failure must never resubmit coins.
     ofShowResult('success',{creditedCoins:data.creditedCoins,previouslyAccepted:data.previouslyAccepted,personal:data.personal,ranking:data.ranking,demoView:data.demoView===true});
+    try{window.CombinOfferingBackup?.success({...profile,...data.profile,secret:profile.secret},'歡喜背書',data.creditedCoins);}catch{}
     try{triggerOfferingCoinRain(ofEl('of-rain'));}catch(e){}
     // V02.8.9: only the read-only fallback query runs after showing the acknowledged result.
     if(!Array.isArray(data.ranking?.globalTotalTop3)&&data.profile.programOfferingCounts){
