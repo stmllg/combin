@@ -5211,7 +5211,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     let joy109Worker=null,joy109Load=null,joy109Ready=false,joy109Epoch=0,joy109Node=null,joy109Source=null,joy109Mute=null,joy109Connecting=null,joy109Count=0,joy109WorkletContext=null;
     let z107State=null,z107LastVoice=false;
 
-    // V3.1.7.12: read-only red-dot diagnostic, promotion accounts only.
+    // V3.1.7.13: read-only red-dot diagnostic, promotion accounts only.
     const dotDiag710=(()=>{
       let owner=null,enabled=false,events=[],started='',origin=0,lost=0,last={},busy=false;
       const now=()=>performance.now(),round=n=>Number.isFinite(n)?Math.round(n*100)/100:null;
@@ -5221,13 +5221,14 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       function state(){return {dot:round(z109DotPos),target:z109MaxProgress(),model_count:z110ModelCount,onsets:z115Onsets,period_ms:round(z112Period),velocity_chars_s:round(z112Velocity*1000),last_voice_ms:round(z110LastVoice-origin)};}
       function audio(rms,t){if(!enabled||!started)return;const floor=Math.max(.003,Math.min(.025,Number(dynamicThreshold)||.003)),voiced=rms>=floor;if(voiced!==last.voiced||t-(last.audio??-Infinity)>=100){last.audio=t;last.voiced=voiced;emit('audio',{rms:Math.round(rms*1e6)/1e6,floor,voiced,...state()},t);}}
       function pcm(a){if(!enabled||!started)return;const t=now();if(t-(last.pcm??-Infinity)<100)return;last.pcm=t;let sum=0;for(let i=0;i<a.length;i++)sum+=a[i]*a[i];emit('pcm_arrival',{samples:a.length,rms:Math.sqrt(sum/a.length)},t);}
+      function syllable(peak,delay,db){emit('syllable',{peak_audio_ms:round(peak),confirm_delay_ms:round(delay),peak_db:round(db),...state(),goal:z713Goal});}
       function model(m){if(!enabled||!started)return;emit('model_'+m.type,{count:m.count??null,text:typeof m.text==='string'?m.text:null,current:m.current??null,next:m.next??null,...state()});}
       function draw(x){if(!enabled||!started)return;const t=now(),end=z109DotPos>=z109MaxProgress()-.0001;if(last.draw===undefined||end!==last.end||t-last.draw>=100){const delta=last.draw===undefined?null:round(t-last.draw);last.draw=t;last.end=end;emit('dot_draw',{...state(),x_px:round(x),end,draw_interval_ms:delta},t);}}
       function frame(ts,dt){if(!enabled||!started)return;if(dt>=40||ts-(last.frame??-Infinity)>=100){last.frame=ts;emit('animation_frame',{...state(),integrator_dt_ms:round(dt),raf_timestamp_ms:round(ts-origin)});}}
       function finish(){if(enabled&&started)emit('line_advance',{...state(),after_pass_ms:round(now()-z117LastPass),after_voice_ms:round(now()-z110LastVoice)});}
-      async function share(){if(busy||!allowed())return;if(!events.length){showToast('請先自讀，再匯出檢測報告。',3500);return;}busy=true;const content=JSON.stringify({version:'V3.1.7.12',program:'learn',started_at:started,user_agent:navigator.userAgent,units:'ms; dot in characters',note:'PCM arrival and analyser RMS are not exact phoneme timestamps; no recorded audio or credentials.',dropped_events:lost,events},null,2),name='COMBIN_小紅點檢測_'+Date.now()+'.txt';try{const file=new File([content],name,{type:'text/plain'});if(navigator.canShare?.({files:[file]})&&navigator.share){await navigator.share({files:[file],title:'COMBIN 小紅點同步檢測'});return;}download(content,name);}catch(e){if(e?.name!=='AbortError')download(content,name);}finally{busy=false;}}
+      async function share(){if(busy||!allowed())return;if(!events.length){showToast('請先自讀，再匯出檢測報告。',3500);return;}busy=true;const content=JSON.stringify({version:'V3.1.7.13',program:'learn',started_at:started,user_agent:navigator.userAgent,units:'ms; dot in characters',note:'PCM arrival and analyser RMS are not exact phoneme timestamps; no recorded audio or credentials.',dropped_events:lost,events},null,2),name='COMBIN_小紅點檢測_'+Date.now()+'.txt';try{const file=new File([content],name,{type:'text/plain'});if(navigator.canShare?.({files:[file]})&&navigator.share){await navigator.share({files:[file],title:'COMBIN 小紅點同步檢測'});return;}download(content,name);}catch(e){if(e?.name!=='AbortError')download(content,name);}finally{busy=false;}}
       function download(content,name){const u=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=name;(document.fullscreenElement||document.body).append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}
-      return {allowed,reset,audio,pcm,model,draw,frame,finish,share};
+      return {allowed,reset,audio,pcm,syllable,model,draw,frame,finish,share};
     })();
 
     function z108MicReady(){return !!(audioContext?.state==='running'&&micStream?.getAudioTracks().some(t=>t.readyState==='live'&&t.enabled&&!t.muted));}
@@ -5265,7 +5266,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     function z117Rows(){const [,b]=z107Bounds();return [currentLineIndex,currentLineIndex+1].filter(i=>i<=b&&scriptureData[i]).map(i=>({index:i,text:scriptureData[i].text||'',ref:scriptureData[i].pinyin_syllables||[]}));}
     function joy109Message({data:m}){if(m.type==='error'){joy109Failure(m.text);return;}if(m.epoch!==joy109Epoch||!isGuideActive||currentCoreMode!=='mode3'||document.hidden)return;dotDiag710.model(m);if(m.type==='observe'||m.type==='observe-error'){z117Message(m);return;}if(m.type==='count'){joy109Count=m.count;z110ModelCount=Math.max(0,Number(m.count)||0);z110CatchUp(performance.now());z107DrawLine();z108Debug();if(m.count>0&&joy110RetryNotice)z107Status('');}else if(m.type==='pass'){z117LastPass=performance.now();z113FinishLine();}else if(m.type==='retry'){z107Reset(false,'請字字清楚，再念一遍');}}
     function joy109Disconnect(){joy109Epoch++;joy109Worker?.postMessage({type:'stop'});if(joy109Node){joy109Node.port.onmessage=null;try{joy109Node.disconnect();}catch(e){}}try{joy109Source?.disconnect();joy109Mute?.disconnect();}catch(e){}joy109Node=joy109Source=joy109Mute=null;}
-    async function joy109Connect(){if(joy109Node)return;if(joy109Connecting)return joy109Connecting;const ctx=audioContext,stream=micStream;joy109Connecting=(async()=>{try{if(!z108MicReady())return;if(!joy109Ready)z107Status('語音模型準備中…');if(!await joy109Prepare())return;if(!isGuideActive||currentCoreMode!=='mode3'||document.hidden||ctx!==audioContext||stream!==micStream||!z108MicReady())return;if(joy109WorkletContext!==ctx){const u=URL.createObjectURL(new Blob([joy109PCMSource],{type:'text/javascript'}));try{await ctx.audioWorklet.addModule(u);joy109WorkletContext=ctx;}finally{URL.revokeObjectURL(u);}}if(!isGuideActive||currentCoreMode!=='mode3'||document.hidden||stream!==micStream)return;joy109Source=ctx.createMediaStreamSource(stream);joy109Node=new AudioWorkletNode(ctx,'joy109-pcm');joy109Mute=ctx.createGain();joy109Mute.gain.value=0;joy109Source.connect(joy109Node).connect(joy109Mute).connect(ctx.destination);joy109Node.port.onmessage=({data:a})=>{if(isGuideActive&&currentCoreMode==='mode3'&&!document.hidden&&joy109Ready){dotDiag710.pcm(a);joy109Worker.postMessage({type:'pcm',epoch:joy109Epoch,samples:a,threshold:Math.max(0.003,Math.min(0.025,Number(dynamicThreshold)||0.003))},[a.buffer]);}};z107Reset();}catch(e){console.warn('[COMBIN 音訊連線]',e);joy109Disconnect();z107Status('收音連線失敗，請檢查麥克風：'+e.message,'warn');}finally{joy109Connecting=null;}})();return joy109Connecting;}
+    async function joy109Connect(){if(joy109Node)return;if(joy109Connecting)return joy109Connecting;const ctx=audioContext,stream=micStream;joy109Connecting=(async()=>{try{if(!z108MicReady())return;if(!joy109Ready)z107Status('語音模型準備中…');if(!await joy109Prepare())return;if(!isGuideActive||currentCoreMode!=='mode3'||document.hidden||ctx!==audioContext||stream!==micStream||!z108MicReady())return;if(joy109WorkletContext!==ctx){const u=URL.createObjectURL(new Blob([joy109PCMSource],{type:'text/javascript'}));try{await ctx.audioWorklet.addModule(u);joy109WorkletContext=ctx;}finally{URL.revokeObjectURL(u);}}if(!isGuideActive||currentCoreMode!=='mode3'||document.hidden||stream!==micStream)return;joy109Source=ctx.createMediaStreamSource(stream);joy109Node=new AudioWorkletNode(ctx,'joy109-pcm');joy109Mute=ctx.createGain();joy109Mute.gain.value=0;joy109Source.connect(joy109Node).connect(joy109Mute).connect(ctx.destination);joy109Node.port.onmessage=({data:a})=>{if(isGuideActive&&currentCoreMode==='mode3'&&!document.hidden&&joy109Ready){dotDiag710.pcm(a);z713PCM(a);joy109Worker.postMessage({type:'pcm',epoch:joy109Epoch,samples:a,threshold:Math.max(0.003,Math.min(0.025,Number(dynamicThreshold)||0.003))},[a.buffer]);}};z107Reset();}catch(e){console.warn('[COMBIN 音訊連線]',e);joy109Disconnect();z107Status('收音連線失敗，請檢查麥克風：'+e.message,'warn');}finally{joy109Connecting=null;}})();return joy109Connecting;}
     function z108Debug(){const el=document.getElementById('z108-debug');if(el)el.textContent=`第 ${currentLineIndex+1} 句｜${joy109Count} / ${z107Count(currentLineIndex)} 字`;}
     function joy109CycleKey(){return [getNormalizedDateStr(),practicePhase,markA_Index,markB_Index,currentCycleCount].join('|');}
     let joy109ResumeOnVisible=false;
@@ -5327,72 +5328,47 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       const epoch=z113Pending;if(epoch!==joy109Epoch)return;
       requestAnimationFrame(()=>{if(epoch!==joy109Epoch||epoch!==z113Pending||!z110Active())return;z113Pending=-1;z117LastSwitch='換句：通過後 '+Math.round(performance.now()-z117LastPass)+' ms'+(Number.isFinite(z110LastVoice)?'｜末次聲音後 '+Math.round(performance.now()-z110LastVoice)+' ms':'');z117Display();dotDiag710.finish();z107Move(1);});
     }
-    let z110ModelCount=0,z110Envelope=0,z110Peak=0,z110Valley=0,z110Armed=true,z110LastOnset=-Infinity,z110LastVoice=-Infinity,z110LastSoundFrame=0,z110Started=false;
+    // V3.1.7.13: causal 16kHz syllable detector, independent of Sherpa.
+    class Z713Syllables {
+      constructor(onPeak){this.onPeak=onPeak;this.reset();}
+      reset(){this.z=[[0,0],[0,0]];this.ring=new Float64Array(400);this.pos=0;this.n=0;this.sum=0;this.hist=[];this.frame=-1;this.armed=true;this.valley=-100;this.peak=-100;this.pi=0;this.last=-100;}
+      push(a){const sos=[[0.21164569614244488,0.42329139228488977,0.21164569614244488,1.0,-0.30209826331700684,0.2210623840904051],[1.0,-2.0,1.0,1.0,-1.8623089132339898,0.8723709241536154]];for(let x of a){for(let j=0;j<2;j++){const c=sos[j],z=this.z[j],y=c[0]*x+z[0];z[0]=c[1]*x-c[4]*y+z[1];z[1]=c[2]*x-c[5]*y;x=y;}const e=x*x;this.sum+=e-this.ring[this.pos];this.ring[this.pos]=e;this.pos=(this.pos+1)%400;this.n++;if(this.n>=400&&(this.n-400)%160===0)this.step(10*Math.log10(Math.max(1e-14,this.sum/400)));}}
+      step(db){if(!this.hist.length)this.hist=[db,db,db];else{this.hist.shift();this.hist.push(db);}const v=(this.hist[0]+this.hist[1]+this.hist[2])/3,i=++this.frame;
+        if(this.armed){if(v<this.valley)this.valley=v;if(v>=this.valley+2&&v>=-48){this.armed=false;this.peak=v;this.pi=i;}}
+        else if(v>=this.peak){this.peak=v;this.pi=i;}
+        else if(v<=this.peak-2){if(this.pi-this.last>=13&&this.peak>=-48){this.last=this.pi;this.onPeak(this.pi*10+25,(i-this.pi)*10,this.peak);}this.armed=true;this.valley=v;}}
+    }
+    let z110ModelCount=0,z110LastVoice=-Infinity,z110Started=false;
     let z109DotPos=0,z109DotAnim=0,z109DotLastTs=0;
-    let z112Period=240,z112Velocity=0,z115Onsets=0;
-    const z115Hold=150;
+    let z112Period=240,z112Velocity=0,z115Onsets=0,z713Goal=0,z713LastPeak=-Infinity,z713FinishStart=null;
+    const z713Detector=new Z713Syllables((peakMs,delay,db)=>{
+      if(!z110Active()||z113Pending===joy109Epoch)return;
+      const interval=peakMs-z713LastPeak;z713LastPeak=peakMs;
+      if(interval>=130&&interval<=1200)z112Period=.75*z112Period+.25*interval;
+      z115Onsets++;z713Goal=Math.min(z109MaxProgress(),z115Onsets);
+      z110Started=true;dotDiag710.syllable(peakMs,delay,db);z109StartAnim();
+    });
     function z109MaxProgress(){return Math.max(1,z107Count(currentLineIndex));}
     function z109StopAnim(){if(z109DotAnim)cancelAnimationFrame(z109DotAnim);z109DotAnim=0;z109DotLastTs=0;z112Velocity=0;}
     function z109StartAnim(){if(!z109DotAnim)z109DotAnim=requestAnimationFrame(z109Animate);}
     function z109Animate(ts){
-      z109DotAnim=0;
-      if(!z110Active()){z109StopAnim();return;}
+      z109DotAnim=0;if(!z110Active()){z109StopAnim();return;}
       const dt=z109DotLastTs?Math.min(80,Math.max(1,ts-z109DotLastTs)):16;z109DotLastTs=ts;
       dotDiag710.frame(ts,dt);
-      const cap=z109MaxProgress(), finishing=z113Pending===joy109Epoch;
-      if(z109DotPos>=cap-.0001){z109DotPos=cap;z107DrawLine();z109StopAnim();if(finishing)z113AfterFinish();return;}
-      const speaking=z110Started&&ts-z110LastVoice<z115Hold;
-      // Model count is a soft speed correction, never a destination or an onset counter.
-      const base=1/Math.max(100,Math.min(480,z112Period));
-      const evidence=Math.max(z115Onsets,z110ModelCount);
-      const error=evidence-z109DotPos;
-      const correction=Math.max(-.30,Math.min(.22,error*.10));
-      // V01.23: mobile visual speed only; speech acceptance rules unchanged.
-      const visualSpeed=1.24;
-      let desired=speaking?base*(1+correction)*visualSpeed:0;
-      // A delayed model may gently fill a missed position during a genuine pause.
-      // Do not chase an audio-only estimate after speech stops.
-      if(!speaking&&!finishing&&z110Started&&z110ModelCount>z109DotPos+.55)desired=base*.65;
-      if(finishing)desired=base;
-      if(!speaking&&!finishing&&desired===0){z109StopAnim();return;}
-      // No distance-dependent sprint. Bound speed and smooth all changes.
-      z112Velocity+=(desired-z112Velocity)*(1-Math.exp(-dt/(speaking&&!finishing?65:100)));
-      z112Velocity=Math.min(1/100*1.22*(speaking&&!finishing?visualSpeed:1),Math.max(0,z112Velocity));
-      const limit=(!speaking&&!finishing)?Math.min(cap,z110ModelCount):cap;
-      z109DotPos=Math.min(cap,Math.max(z109DotPos,Math.min(limit,z109DotPos+dt*z112Velocity)));
-      z107DrawLine();
+      const cap=z109MaxProgress(),finishing=z113Pending===joy109Epoch;
+      const old=z109DotPos;
+      if(finishing){if(!z713FinishStart)z713FinishStart={ts:ts-16,pos:old};const f=Math.min(1,(ts-z713FinishStart.ts)/160);z109DotPos=z713FinishStart.pos+(cap-z713FinishStart.pos)*f;}
+      else {const goal=Math.min(cap,z713Goal),distance=Math.max(0,goal-old);const duration=Math.max(65,Math.min(120,z112Period*.40));z109DotPos=Math.min(goal,old+Math.max(1,distance)*dt/duration);}
+      z112Velocity=(z109DotPos-old)/dt;z107DrawLine();
+      if(finishing&&z109DotPos>=cap-.0001){z109DotPos=cap;z109StopAnim();z113AfterFinish();return;}
+      if(!finishing&&z109DotPos>=Math.min(cap,z713Goal)-.0001){z109StopAnim();return;}
       z109StartAnim();
     }
-    function z110ResetDot(){
-      // V01.18: preserve tempo only across recent, natural forward transitions.
-      const carryPeriod=z117Continuing&&z110Started&&Number.isFinite(z110LastVoice)&&performance.now()-z110LastVoice<1500?Math.max(100,Math.min(480,z112Period)):240;
-      z113Pending=-1;z110ModelCount=0;z110Envelope=0;z110Peak=0;z110Valley=0;z110Armed=true;
-      z110LastOnset=-Infinity;z110LastVoice=-Infinity;z110LastSoundFrame=0;z110Started=false;
-      z112Period=carryPeriod;z115Onsets=0;
-      z109StopAnim();z109DotPos=0;
-    }
+    function z110ResetDot(){z113Pending=-1;z110ModelCount=0;z110LastVoice=-Infinity;z110Started=false;z112Period=240;z115Onsets=0;z713Goal=0;z713LastPeak=-Infinity;z713FinishStart=null;z713Detector.reset();z109StopAnim();z109DotPos=0;}
     function z110Active(){return isGuideActive&&currentCoreMode==='mode3'&&!of02AwaitingStageConfirmation&&!document.hidden&&!!joy109Node&&z108MicReady();}
-    function z110CatchUp(now){if(z110Active()&&z110Started&&z110ModelCount>z109DotPos+.55)z109StartAnim();}
-    function z110AudioDot(rms,now){
-      if(!z110Active()||z113Pending===joy109Epoch)return;
-      const floor=Math.max(.003,Math.min(.025,Number(dynamicThreshold)||.003));
-      const dt=z110LastSoundFrame?Math.min(60,Math.max(1,now-z110LastSoundFrame)):16;
-      z110LastSoundFrame=now;
-      const prev=z110Envelope;z110Envelope=prev*.25+rms*.75;const e=z110Envelope;
-      if(rms>=floor){z110LastVoice=now;z110Started=true;z109StartAnim();}
-      z110Peak=Math.max(e,z110Peak*Math.exp(-dt/400));
-      if(e<=Math.max(floor*.7,z110Peak*.48)){
-        if(!z110Armed)z110Valley=e;else z110Valley=Math.min(z110Valley,e);z110Armed=true;
-      }
-      if(z110Armed&&e>=floor&&e>=z110Valley*1.45&&e>prev&&now-z110LastOnset>=75){
-        const interval=now-z110LastOnset;
-        if(interval>=85&&interval<=650)z112Period=.8*z112Period+.2*Math.max(100,Math.min(480,interval));
-        z110Armed=false;z110LastOnset=now;z110Peak=e;z110Valley=e;
-        z115Onsets=Math.min(z109MaxProgress(),z115Onsets+1);
-      }
-      dotDiag710.audio(rms,now);
-      z110CatchUp(now);
-    }
+    function z110CatchUp(now){} // model count never drives the visual dot
+    function z110AudioDot(rms,now){if(!z110Active()||z113Pending===joy109Epoch)return;const floor=Math.max(.003,Math.min(.025,Number(dynamicThreshold)||.003));if(rms>=floor)z110LastVoice=now;dotDiag710.audio(rms,now);}
+    function z713PCM(a){if(z110Active()&&z113Pending!==joy109Epoch)z713Detector.push(a);}
     let z109DotKey='',z109DotSize='';
     // V01.14: N movement segments. The final segment ends at the final glyph right edge.
     function z114Geometry(line){
