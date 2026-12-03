@@ -5362,47 +5362,77 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
         else if(v>=this.peak){this.peak=v;this.pi=i;this.peakGate=this.gate;this.peakAbove=this.above;this.peakRawAbove=Math.max(this.peakRawAbove,this.rawAbove);}
         else if(v<=this.peak-2){if(this.pi-this.last>=13&&this.peak>=this.peakGate&&Math.max(this.peakAbove,this.above)>=3&&Math.max(this.peakRawAbove,this.rawAbove)>=2){this.last=this.pi;this.onPeak(this.pi*10+25,(i-this.pi)*10,this.peak);}this.armed=true;this.valley=v;}}
     }
-    let z110ModelCount=0,z110LastVoice=-Infinity,z110Started=false,z714Voice=false,z714Noise=.0005,z714Floor=6*150/32768;
-    let z109DotPos=0,z109DotAnim=0,z109DotLastTs=0;
-    let z112Period=240,z112Velocity=0,z115Onsets=0,z713Goal=0,z713LastPeak=-Infinity,z713FinishStart=null;
-    const z713Detector=new Z713Syllables((peakMs,delay,db)=>{
+    let z110ModelCount=0,z110LastVoice=-Infinity,z110LastSoundFrame=0,z110Started=false;
+    let z721Voice=false,z721LastPeak=-Infinity,z721QuietSince=null;
+    const z721Detector=new Z713Syllables((peakMs)=>{
       if(!z110Active()||z113Pending===joy109Epoch)return;
-      const interval=peakMs-z713LastPeak;z713LastPeak=peakMs;
-      if(interval>=130&&interval<=1200)z112Period=.75*z112Period+.25*interval;
-      z115Onsets++;z713Goal=Math.min(z109MaxProgress(),z115Onsets);
-      z110Started=true;if(z714Voice)z109StartAnim();
+      const interval=peakMs-z721LastPeak;z721LastPeak=peakMs;
+      if(interval>=130&&interval<=650)z112Period=.8*z112Period+.2*Math.max(100,Math.min(480,interval));
+      z115Onsets=Math.min(z109MaxProgress(),z115Onsets+1);
     });
+    let greenVoiceMs=0;
+    let z109DotPos=0,z109DotAnim=0,z109DotLastTs=0;
+    let z112Period=240,z112Velocity=0,z115Onsets=0;
+    const z115Hold=150;
     function z109MaxProgress(){return Math.max(1,z107Count(currentLineIndex));}
     function z109StopAnim(){if(z109DotAnim)cancelAnimationFrame(z109DotAnim);z109DotAnim=0;z109DotLastTs=0;z112Velocity=0;}
     function z109StartAnim(){if(!z109DotAnim)z109DotAnim=requestAnimationFrame(z109Animate);}
     function z109Animate(ts){
-      z109DotAnim=0;if(!z110Active()||!z714Voice){z109StopAnim();return;}
+      z109DotAnim=0;
+      if(!z110Active()){z109StopAnim();return;}
       const dt=z109DotLastTs?Math.min(80,Math.max(1,ts-z109DotLastTs)):16;z109DotLastTs=ts;
+      const cap=z109MaxProgress(), finishing=z113Pending===joy109Epoch;
+      if(z109DotPos>=cap-.0001){z109DotPos=cap;z107DrawLine();z109StopAnim();
+        if(finishing)z113AfterFinish();
+        else if(false&&z110Started&&greenVoiceMs>=Math.max(100,cap*100)&&ts-z110LastVoice>=z113TailMs){z117LastPass=performance.now();z113FinishLine();}
+        else if(false&&z110Started&&greenVoiceMs>=Math.max(100,cap*100)){z109StartAnim();}
+        return;}
+      const speaking=z110Started&&ts-z110LastVoice<z115Hold;
+      // Model count is a soft speed correction, never a destination or an onset counter.
+      const base=1/Math.max(100,Math.min(480,z112Period));
+      const evidence=Math.max(z115Onsets,z110ModelCount);
+      const error=evidence-z109DotPos;
+      const correction=Math.max(-.30,Math.min(.22,error*.10));
+      // V01.23: mobile visual speed only; speech acceptance rules unchanged.
+      const visualSpeed=1.24;
+      let desired=speaking?base*(1+correction)*visualSpeed:0;
+      // A delayed model may gently fill a missed position during a genuine pause.
+      // Do not chase an audio-only estimate after speech stops.
       
-      const cap=z109MaxProgress(),finishing=z113Pending===joy109Epoch;
-      const old=z109DotPos;
-      if(finishing){if(!z713FinishStart)z713FinishStart={ts:ts-16,pos:old};const f=Math.min(1,(ts-z713FinishStart.ts)/160);z109DotPos=z713FinishStart.pos+(cap-z713FinishStart.pos)*f;}
-      else {const goal=Math.min(cap,z713Goal),distance=Math.max(0,goal-old);const duration=Math.max(110,Math.min(420,z112Period*.90));z109DotPos=Math.min(goal,old+Math.max(1,distance)*dt/duration);}
-      z112Velocity=(z109DotPos-old)/dt;z107DrawLine();
-      if(finishing&&z109DotPos>=cap-.0001){z109DotPos=cap;z109StopAnim();z113AfterFinish();return;}
-      if(!finishing&&z109DotPos>=Math.min(cap,z713Goal)-.0001){z109StopAnim();return;}
+      if(finishing)desired=base;
+      if(!speaking&&!finishing&&desired===0){z109StopAnim();return;}
+      // No distance-dependent sprint. Bound speed and smooth all changes.
+      z112Velocity+=(desired-z112Velocity)*(1-Math.exp(-dt/(speaking&&!finishing?65:100)));
+      z112Velocity=Math.min(1/100*1.22*(speaking&&!finishing?visualSpeed:1),Math.max(0,z112Velocity));
+      const limit=(!speaking&&!finishing)?Math.min(cap,z110ModelCount):cap;
+      z109DotPos=Math.min(cap,Math.max(z109DotPos,Math.min(limit,z109DotPos+dt*z112Velocity)));
+      z107DrawLine();
       z109StartAnim();
     }
-    function z110ResetDot(){z113Pending=-1;z110ModelCount=0;z110LastVoice=-Infinity;z110Started=false;z112Period=240;z115Onsets=0;z713Goal=0;z713LastPeak=-Infinity;z713FinishStart=null;z714Voice=false;z713Detector.reset();z109StopAnim();z109DotPos=0;}
-    function z110Active(){return isGuideActive&&currentCoreMode==='mode3'&&!of02AwaitingStageConfirmation&&!document.hidden&&!!joy109Node&&z108MicReady();}
-    function z110CatchUp(now){} // model count never drives the visual dot
-    function z110AudioDot(rms,now){if(!z110Active()||z113Pending===joy109Epoch)return;
-      z714Noise=z715Gate.noise*150/32768;
-      z714Floor=z715Gate.floor;
-      // Hysteresis is visual only: onset and syllable acceptance retain CHECK's strict floor.
-      const was=z714Voice;
-      const holdFloor=Math.min(z714Floor,Math.max(z714Floor*.55,z714Noise*2.5,.0015));
-      if(rms>=(was?holdFloor:z714Floor)){z110LastVoice=now;z714Voice=true;}
-      else if(now-z110LastVoice>=25){z714Voice=false;z109StopAnim();}
-      if(z714Voice&&z109DotPos<z713Goal-.0001)z109StartAnim();
-      
+    function z110ResetDot(){
+      // V01.18: preserve tempo only across recent, natural forward transitions.
+      const carryPeriod=z117Continuing&&z110Started&&Number.isFinite(z110LastVoice)&&performance.now()-z110LastVoice<1500?Math.max(100,Math.min(480,z112Period)):240;
+      greenVoiceMs=0;z113Pending=-1;z110ModelCount=0;z721Voice=false;z721LastPeak=-Infinity;z721QuietSince=null;z721Detector.reset();
+      z110LastVoice=-Infinity;z110LastSoundFrame=0;z110Started=false;
+      z112Period=carryPeriod;z115Onsets=0;
+      z109StopAnim();z109DotPos=0;
     }
-    function z713PCM(a){if(z110Active()&&z113Pending!==joy109Epoch){z715Gate.sample(a);z713Detector.push(a);}}
+    function z110Active(){return isGuideActive&&currentCoreMode==='mode3'&&!of02AwaitingStageConfirmation&&!document.hidden&&!!joy109Node&&z108MicReady();}
+    function z110CatchUp(now){}
+    function z110AudioDot(rms,now){
+      if(!z110Active()||z113Pending===joy109Epoch)return;
+      const floor=z715Gate.floor,noise=z715Gate.noise*150/32768;
+      const holdFloor=Math.min(floor,Math.max(floor*.55,noise*2.5,.0015));
+      const dt=z110LastSoundFrame?Math.min(60,Math.max(1,now-z110LastSoundFrame)):16;
+      z110LastSoundFrame=now;
+      if(rms>=(z721Voice?holdFloor:floor)){
+        z721Voice=true;z721QuietSince=null;greenVoiceMs+=dt;z110LastVoice=now;z110Started=true;z109StartAnim();
+      }else if(now-z110LastVoice>=z115Hold){
+        z721Voice=false;
+        if(z109DotPos<z109MaxProgress()-.0001)z109StopAnim();
+      }
+    }
+    function z713PCM(a){if(z110Active()&&z113Pending!==joy109Epoch){z715Gate.sample(a);z721Detector.push(a);}}
     let z109DotKey='',z109DotSize='';
     // V01.14: N movement segments. The final segment ends at the final glyph right edge.
     function z114Geometry(line){
