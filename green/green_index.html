@@ -828,9 +828,15 @@
     .circle-btn.z107-nav {background:#FFE5BF!important;border-color:#E5B77D!important;font-size:clamp(15px,4.8vh,22px)!important;letter-spacing:0!important;text-shadow:none!important;}
     .circle-btn.z107-prev {color:#933C21!important;}
     .circle-btn.z107-next {color:#17643B!important;}
+    .circle-btn.z717-guide-mode{background:#FAF5E9!important;border-color:#CDBB95!important;letter-spacing:0!important;text-shadow:none!important;white-space:nowrap!important;}
+    .circle-btn.z717-guide-mode.z717-guide-selected{background:#FAF5E9!important;border-color:#219653!important;box-shadow:0 0 0 2px #219653,0 4px 10px rgba(0,0,0,.8)!important;}
+    .z718-guide-icon{display:block;flex:none;pointer-events:none;box-sizing:content-box;}
+    .z718-guide-line{width:68%;}
     #guide-stage { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; display: block; }
-    #guide-line { position: absolute; z-index:49; height: 6px; background-color: #00E676; border-radius: 3px; box-shadow: 0 0 10px rgba(0, 230, 118, 0.9); display: none; }
-    #red-dot { position: absolute; width: min(22px, 6vh); height: min(22px, 6vh); background: radial-gradient(circle, #FF5252 20%, #FF1744 100%); border: 2.5px solid #FFFFFF; border-radius: 50%; box-shadow: 0 0 12px rgba(255, 23, 68, 0.8); transform: translate(-50%, -50%); display: none; }
+    #guide-line, .z718-guide-line { height: 6px; background-color: #00E676; border-radius: 3px; box-shadow: 0 0 10px rgba(0, 230, 118, 0.9); }
+    #guide-line { position: absolute; z-index:49; display: none; }
+    #red-dot, .z718-guide-dot { width: min(22px, 6vh); height: min(22px, 6vh); background: radial-gradient(circle, #FF5252 20%, #FF1744 100%); border: 2.5px solid #FFFFFF; border-radius: 50%; box-shadow: 0 0 12px rgba(255, 23, 68, 0.8); }
+    #red-dot { position: absolute; transform: translate(-50%, -50%); display: none; }
     #mark-a-line { position: absolute; height: 6px; background-color: #0284C7; border-radius: 3px; box-shadow: 0 0 12px #38BDF8; z-index: 48; display: none; }
     #mark-b-line { position: absolute; height: 6px; background-color: #EA580C; border-radius: 3px; box-shadow: 0 0 12px #FB923C; z-index: 48; display: none; }
 
@@ -3528,9 +3534,23 @@ layout();
       let label=document.getElementById('green-rest-label');if(!label){label=document.createElement('div');label.id='green-rest-label';label.textContent='今日定課圓滿';document.getElementById('center-core').appendChild(label);}label.hidden=!ready||isUserRecording;
       updateModeButtonsStyle();updateVisualDisplay();
     }
+    function z717GuideMode(){
+      if(window.__combinGreenGuideMode==='dot'||window.__combinGreenGuideMode==='line')return window.__combinGreenGuideMode;
+      try{window.__combinGreenGuideMode=localStorage.getItem('combin_green_guide_mode_v1')==='line'?'line':'dot';}
+      catch(_){window.__combinGreenGuideMode='dot';}
+      return window.__combinGreenGuideMode;
+    }
+    function z717SelectGuide(mode){
+      if(currentCoreMode!=='mode3'||(mode!=='dot'&&mode!=='line'))return;
+      window.__combinGreenGuideMode=mode;
+      try{localStorage.setItem('combin_green_guide_mode_v1',mode);}catch(_){}
+      updateModeButtonsStyle();
+      if(mode==='line')redDot.style.display='none';
+      if(isGuideActive)z107DrawLine();
+    }
     function greenNav(dir){
       if(greenRest()&&!(currentCoreMode==='mode4'&&!isUserRecording&&recordedAudioBlobUrl))return;
-      if(!greenRest()&&currentCoreMode==='mode3')return;
+      if(!greenRest()&&currentCoreMode==='mode3'){z717SelectGuide(dir<0?'dot':'line');return;}
       if(currentCoreMode==='mode4')triggerCompareSpeedChange(dir*.1);else if(currentCoreMode==='mode2'||greenRest())triggerMp4SpeedChange(dir*.1);else triggerPdfSpeedChange(dir*.1);
     }
     function renderUI() {
@@ -3627,7 +3647,17 @@ layout();
       const isGenduPlaying = isMode2 && !!mp4RangeSession;
       const isZiduRunning = isMode3 && isGuideActive;
       const isRecordRunning = isMode4 && isUserRecording;
-      if(IS_GREEN){const hide=greenRest()?!(isMode4&&!isUserRecording&&recordedAudioBlobUrl):isMode3;for(const [id,normal] of [['green-next','加快'],['green-prev','減慢']]){const el=document.getElementById(id);if(el){el.textContent=normal;el.classList.toggle('v287-hide-nav',hide);el.classList.remove('z107-nav','z107-prev','z107-next');}}}
+      if(IS_GREEN){
+        const choose=!greenRest()&&isMode3;
+        const hide=greenRest()&&!(isMode4&&!isUserRecording&&recordedAudioBlobUrl);
+        for(const [id,mode,label,normal] of [['green-prev','dot','小紅點','減慢'],['green-next','line','整句換','加快']]){
+          const b=document.getElementById(id);if(!b)continue;
+          b.classList.toggle('v287-hide-nav',hide);b.classList.remove('z107-nav','z107-prev','z107-next');
+          b.classList.toggle('z717-guide-mode',choose);b.classList.toggle('z717-guide-selected',choose&&z717GuideMode()===mode);
+          if(choose){b.innerHTML='<span class="z718-guide-icon z718-guide-'+mode+'" aria-hidden="true"></span>';b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',String(z717GuideMode()===mode));}
+          else{b.textContent=normal;b.removeAttribute('aria-label');b.removeAttribute('aria-pressed');}
+        }
+      }
       for (const [id,cls,label,normal] of [['btn-speed-down','z107-prev','上一句','慢-'],['btn-speed-up','z107-next','下一句','快+']]) {
         const b=document.getElementById(id); if(!b) continue;
         const manualNav = isMode3 && false;
@@ -5586,6 +5616,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
         else if(v>=this.peak){this.peak=v;this.pi=i;this.peakGate=this.gate;this.peakAbove=this.above;this.peakRawAbove=Math.max(this.peakRawAbove,this.rawAbove);}
         else if(v<=this.peak-2){if(this.pi-this.last>=13&&this.peak>=this.peakGate&&Math.max(this.peakAbove,this.above)>=3&&Math.max(this.peakRawAbove,this.rawAbove)>=2){this.last=this.pi;this.onPeak(this.pi*10+25,(i-this.pi)*10,this.peak);}this.armed=true;this.valley=v;}}
     }
+    // V3.1.7.22 GREEN: guide choice is visual only; V3.1.7.21 continuous motion is preserved.
     // V3.1.7.21 GREEN: measured syllable tempo corrects continuous motion, never a per-glyph destination.
     let z110ModelCount=0,z110LastVoice=-Infinity,z110LastSoundFrame=0,z110Started=false;
     let z721Voice=false,z721LastPeak=-Infinity,z721QuietSince=null;
@@ -5678,6 +5709,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       return i===n?g.end:anchor(i)+(anchor(i+1)-anchor(i))*f;
     }
     function z109DrawDot(line,sx,sy){
+      if(z717GuideMode()==='line'){redDot.style.display='none';return;}
       const g=z114Geometry(line);
       if(!g){redDot.style.display='none';return;}
       const x=z114Position(g,z109DotPos);
