@@ -110,6 +110,23 @@ const style=document.createElement('style');style.textContent=`
 :is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .ach-gray{opacity:.45!important;}
 :is(#leaderboard-modal-overlay,#co-dialog) .v316-grid .ach-mult{align-self:center!important;}
 #co-dialog:has(#co-success:not([hidden])) #co-footer:not(:has(button:not([hidden]))){display:none!important;}
+
+/* V3.1.7.26: offering entry only; keep account and result panels unchanged. */
+:is(#offering-modal-overlay,#co-dialog) .c84-entry .v726-top{display:flex!important;align-items:center!important;justify-content:center!important;gap:.6em!important;flex-wrap:nowrap!important;white-space:nowrap!important;min-width:0!important;}
+:is(#offering-modal-overlay,#co-dialog) .v726-top .c84-entry-title{flex:0 0 auto!important;margin:0!important;white-space:nowrap!important;font-size:1em!important;}
+:is(#offering-modal-overlay,#co-dialog) .v726-top .c84-entry-title strong{white-space:nowrap!important;font-size:1em!important;}
+:is(#offering-modal-overlay,#co-dialog) .v726-top .c84-user{flex:0 0 auto!important;flex-wrap:nowrap!important;gap:.2em!important;margin:0!important;}
+:is(#offering-modal-overlay,#co-dialog) .v726-top .c84-identity{white-space:nowrap!important;font-size:.88em!important;padding:0!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry .c84-count{flex:1 0 auto!important;gap:.06em!important;padding:.16em!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry .c84-count :is(strong,b){font-size:1.72em!important;line-height:1.32!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry .c84-count :is(#display-coins-count,#co-pending)::after{content:'福慧幣';}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry .v726-actions{display:grid!important;grid-template-columns:max(44px,2.4em) minmax(0,1fr) max(44px,2.4em)!important;align-items:center!important;gap:.4em!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry .v726-actions>button{width:100%!important;height:max(44px,4.2em)!important;min-height:44px!important;padding:.2em!important;writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.14em;display:flex;align-items:center;justify-content:center;font-size:1em!important;}
+:is(#offering-modal-overlay,#co-dialog) .c84-entry .v726-reminder{min-width:0;text-align:center;color:#345740;font-weight:800;line-height:1.3;display:flex;flex-direction:column;gap:.15em;}
+.c84-entry .c84-threshold:empty{display:none!important;}
+#co-dialog .v726-top #co-header{font-size:1em!important;}
+.v726-reminder h3{font-size:1em!important;color:#80632c!important;margin:0!important;line-height:1.3!important;}
+.v726-reminder p{font-size:1.05em!important;margin:0!important;line-height:1.3!important;white-space:normal!important;overflow-wrap:anywhere!important;}
 `;document.head.append(style);
 const add=(n,c)=>n?.classList.add(...c.split(' '));
 let entry,head,grid,foot,header,entryHost,threshold,home,dialog;
@@ -120,12 +137,20 @@ function init(){
   const recovery=$('co-recovery');recovery.prepend($('co-account-card'));head.firstElementChild.textContent='供養圓滿';
  }else{entry=$('of-entry-panel');entryHost=$('offering-modal-overlay').querySelector('.offering-card');header=entry.querySelector('.of-entry-header');head=$('of-success-header');grid=$('of-result-grid');foot=$('of-result-footer');home=$('btn-rejoice-close');add(entryHost,'c84-surface');add($('leaderboard-modal-overlay').querySelector('.leaderboard-card'),'c84-surface');add(header,'c84-entry-title');add(entry.querySelector('.of-entry-user'),'c84-user');add($('of-entry-name'),'c84-identity');add($('of-profile-open'),'c84-light');add(entry.querySelector('.of-entry-count'),'c84-count');add(entry.querySelector('.of-entry-actions'),'c84-actions');add($('btn-cancel-offering'),'c84-light');add($('btn-confirm-offering'),'c84-main');head.firstElementChild.textContent='供養圓滿';}
  add(entry,'c84-entry');add(head,'c84-head');add(grid,'c84-grid');add(foot,'c84-foot');if(head.querySelector('.v316-today'))add(grid,'v316-grid');
+ // Reuse original controls and their listeners; rearrange the entry presentation only.
+ const top=document.createElement('div');top.className='v726-top';entry.prepend(top);top.append(header,entry.querySelector('.c84-user'));
+ const count=entry.querySelector('.c84-count');const countLabel=check?count.querySelector('section').firstChild:count.querySelector('span');countLabel.textContent='這次學習所累積的資糧';
+ const actions=entry.querySelector('.c84-actions');actions.classList.add('v726-actions');
+ const confirm=$(check?'co-confirm':'btn-confirm-offering');const back=$(check?'co-return-entry':'btn-cancel-offering');
+ const reminder=document.createElement('div');reminder.className='v726-reminder';
+ for(const [tag,t] of [['p','福慧幣是善巧方便，並非修學目的。'],['p','了知一切法無自性，以三輪體空之心供養。'],['p','用心體會法義，時時觀照自心。'],['p','內心成長，才是真正的修學收穫。']]){const e=document.createElement(tag);e.textContent=t;reminder.append(e);}
+ actions.insertBefore(reminder,confirm);confirm.textContent='確認';
  threshold=document.createElement('div');threshold.className='c84-threshold';entry.querySelector('.c84-count').append(threshold);
  // Preserve original login and supply operations, including all existing node IDs.
  const name=check?'check':location.pathname.includes('/green/')?'green':'learn';
  const original=header.querySelector('strong')||header;original.textContent=({check:'歡喜驗誦',green:'長青背書',learn:'歡喜背書'})[name]+'・圓滿供養';
- function updateThreshold(){try{const p=CombinAccount.profile();if(!p){if(threshold.textContent)threshold.textContent='';return;}const n=p.programOfferingCounts?.[name];if(n===undefined){if(threshold.textContent)threshold.textContent='';return;}const v=n<5?1:n<8?100:n<10?200:300;const t='本次供養門檻：'+(v===1?'不限枚數（至少 1 枚）':v+' 枚');if(threshold.textContent!==t)threshold.textContent=t;}catch{if(threshold.textContent)threshold.textContent='';}}
- let frame=0;function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;updateThreshold();fit();});}
+ function updateThreshold(){try{const p=CombinAccount.profile();if(!p){if(threshold.textContent)threshold.textContent='';return;}const n=p.programOfferingCounts?.[name];if(n===undefined){if(threshold.textContent)threshold.textContent='';return;}const v=n<5?1:n<8?100:n<10?200:300;const t=v===1?'':('為節省網站資源，請累積'+v+'枚後再操作。');const raw=($(check?'co-pending':'display-coins-count')?.textContent||'').replace(/[,，]/g,'');const match=raw.match(/\d+/);const insufficient=v>1&&p.demo!==true&&match!==null&&Number(match[0])<v;const full=t+(insufficient?' 請先返回':'');if(threshold.textContent!==full){threshold.textContent=t;if(insufficient){const warning=document.createElement('span');warning.style.cssText='color:#B91C1C!important;font-weight:800!important';warning.textContent=' 請先返回';threshold.append(warning);}}}catch{if(threshold.textContent)threshold.textContent='';}}
+ let frame=0;function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(confirm.textContent==='確認供養')confirm.textContent='確認';updateThreshold();fit();});}
  const mo=new MutationObserver(schedule);for(const n of [entry,entryHost,head,grid,foot,check?$('co-message'):$('leaderboard-modal-overlay')])if(n)mo.observe(n,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','class','open']});
  // Visibility changes use inline display; watch only actual modal roots to avoid fit feedback loops.
  if(!check)for(const n of [$('offering-modal-overlay'),$('leaderboard-modal-overlay')])mo.observe(n,{attributes:true,attributeFilter:['style']});
@@ -141,7 +166,7 @@ function fit(){
    if(entryHost.scrollHeight>entryHost.clientHeight+1||entryHost.scrollWidth>entryHost.clientWidth+1)return false;
    const bounds=entryHost.getBoundingClientRect();const rows=[...entry.children].filter(visible);let previous=null;
    for(const e of rows){const r=e.getBoundingClientRect();if(previous&&r.top<previous.bottom-1)return false;if(r.bottom>bounds.bottom+1||r.top<bounds.top-1||r.left<bounds.left-1||r.right>bounds.right+1)return false;previous=r;}
-   return [...entry.querySelectorAll('button,strong,b,.c84-count,section,.c84-user,.c84-actions,.c84-threshold')].filter(visible).every(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1);
+   return [...entry.querySelectorAll('button,strong,b,.c84-count,section,.c84-user,.c84-actions,.c84-threshold,.v726-top,.v726-reminder,.v726-reminder p,.v726-reminder h3')].filter(visible).every(e=>e.scrollWidth<=e.clientWidth+2&&e.scrollHeight<=e.clientHeight+5);
   });
  }
  if(visible(head))maxFit(head,'--header-size',5,Math.max(6,Math.min(innerHeight*.16,innerWidth)),()=>head.scrollWidth<=head.clientWidth+1&&[...head.children].filter(visible).every(e=>e.getBoundingClientRect().right<=head.getBoundingClientRect().right+1));
