@@ -58,20 +58,13 @@
 #stage[hidden],#loading[hidden],main[hidden]{display:none!important}
 #stage{position:fixed;inset:0;background:#fff;overflow:hidden;z-index:250}#stage iframe{display:block;border:0;width:100%;height:100%}#loading{position:absolute;inset:0;display:grid;place-items:center;background:#f3f4e9;font-size:26px;pointer-events:none}#stage:fullscreen{width:100%;height:100%;background:#fff}
 </style>
-<style id="combin-zen-home-v1">
-main[aria-label="歡喜學習共同入口"]{width:min(100%,1280px);}
-main[aria-label="歡喜學習共同入口"]>.grid{gap:16px;}
-main[aria-label="歡喜學習共同入口"] .aux{min-height:48px;padding:6px 8px;border:1.5px solid #ad9466;background:linear-gradient(#f5ecd7,#e7d6b2);color:#654a2d;line-height:1.25;touch-action:manipulation;}
-main[aria-label="歡喜學習共同入口"] .video-aux{background:linear-gradient(#f5e7c5,#dfcca0);border-color:#a68b56;}
+<style id="combin-zen-home-v2">
+/* Preserve the original responsive sizing, spacing and image aspect ratio. */
+main[aria-label="歡喜學習共同入口"] .aux{border-color:#ad9466;background:linear-gradient(#f5ecd7,#e7d6b2);color:#654a2d;touch-action:manipulation;}
+main[aria-label="歡喜學習共同入口"] .video-aux{background:linear-gradient(#fff2cf,#e2c58d);border-color:#a68b56;}
 main[aria-label="歡喜學習共同入口"] .tile{touch-action:manipulation;}
 main[aria-label="歡喜學習共同入口"] .aux:active{background:#cbb17e;transform:none;}
 main[aria-label="歡喜學習共同入口"] .tile:active{filter:brightness(.9);transform:none;}
-@media(orientation:landscape) and (max-height:550px){
-main[aria-label="歡喜學習共同入口"]{width:min(100%,calc(max(100px,100dvh - 174px)*3.5556 + 16px));}
-main[aria-label="歡喜學習共同入口"]>.grid{column-gap:16px;row-gap:12px;}
-main[aria-label="歡喜學習共同入口"] .aux{min-height:48px;font-size:clamp(14px,4.5dvh,26px);}
-main[aria-label="歡喜學習共同入口"] .subtitle{min-height:28px;}
-}
 </style>
 </head><body><main aria-label="歡喜學習共同入口"><div class="grid">
 <button class="aux video-aux" id="teacher-front" type="button">▷ 老師領誦前行緣念</button>
