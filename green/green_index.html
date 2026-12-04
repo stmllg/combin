@@ -1504,19 +1504,19 @@ layout();
   <div id="leaderboard-modal-overlay">
     <div class="leaderboard-card">
       <canvas id="of-rain" aria-hidden="true"></canvas>
-      <div class="of-result-header" id="of-success-header" hidden><span class="of-id">歡喜背書・供養圓滿</span><strong class="of-title" id="of-classic-title"></strong><span class="of-unit" id="of-upload-label">本次供養 <b id="of-stat-session">0</b> 枚</span><span class="v316-today">個人今日總供養 <b id="of-global-today">—</b> 枚</span></div>
+      <div class="of-result-header" id="of-success-header" hidden><span class="of-id">歡喜背書・供養圓滿</span><strong class="of-title" id="of-classic-title"></strong><span class="v316-today" id="of-team-group" style="color:#405545!important;min-width:0!important;flex:1 1 auto!important;overflow:hidden!important;text-overflow:ellipsis!important;text-align:center"></span><span id="of-global-today" style="display:none!important" hidden>—</span><span class="of-unit" id="of-upload-label">本次供養 <b id="of-stat-session">0</b> 枚</span></div>
       <div id="of-result-simple" class="of-result-simple" hidden>
         <strong id="of-simple-title"></strong><strong id="of-simple-value"></strong>
         <div id="of-progress-wrap" hidden><div id="of-progress-bar" style="width:0%"></div></div>
         <strong id="of-simple-message"></strong><span id="of-simple-sub"></span>
       </div>
       <div id="of-result-grid" class="of-result-grid" hidden>
-        <section class="of-stat-panel"><h2 class="of-panel-title of-person-title">我的善行紀錄</h2>
-          <div class="of-stat-pair"><span>本組今日供養</span><b id="of-stat-today">0</b></div>
-          <div class="of-stat-pair"><span class="of-life-label">歷來共同累積</span><b id="of-stat-life">0</b></div>
+        <section class="of-stat-panel"><h2 class="of-panel-title of-person-title" id="of-person-title">我的善行紀錄</h2>
+          <div class="of-stat-pair"><span>今日供養</span><b id="of-stat-today">0</b></div>
+          <div class="of-stat-pair"><span class="of-life-label">累積福慧幣</span><b id="of-stat-life">0</b></div>
           <div id="of-hearts" class="of-hearts ach-stack"></div>
         </section>
-        <section class="of-stat-panel of-scoped-rank of-group-ranks"><h2 class="of-panel-title">本組今日排行</h2><div id="today-rank-list"></div></section>
+        <section class="of-stat-panel of-scoped-rank of-group-ranks"><h2 class="of-panel-title">同群組今日排行</h2><div id="today-rank-list"></div></section>
         <section class="of-stat-panel ranks of-scoped-rank"><h2 class="of-panel-title">福慧幣排行榜</h2><div id="total-rank-list"></div></section>
       </div>
       <div id="of-result-footer" class="of-result-footer"><span id="of-result-status" class="of-result-status"></span><span class="of-result-blessing" hidden></span><button id="btn-rejoice-close" class="of-main-btn">繼續精進</button></div>
@@ -5145,7 +5145,7 @@ layout();
 const OFFERING_STATE_KEY = 'combin_green_formal_offering_v41_clean';
 const OFFERING_JOURNAL_PREFIX = 'combin_green_formal_earned_v41_clean:';
 const OFFERING_SOURCE = 'green';
-const OFFERING_SCOPE = {source:OFFERING_SOURCE,classic:CURRENT_CLASSIC_ID,group:urlParams.get('g')||urlParams.get('group')||''};
+const OFFERING_SCOPE = {source:OFFERING_SOURCE,classic:CURRENT_CLASSIC_ID,group:urlParams.get('g')||urlParams.get('group')||'',start:START_PARAM||''};
 function ofSessionKey(row){return JSON.stringify([row.source,row.classic||'']);}
 let offeringBusy = false;
 let offeringProfileMode = 'register';
@@ -5178,8 +5178,8 @@ function ofJournal(s=ofRead()) {
 // V02.01：共用帳號、獨立帳本；保留原有雲端分類與批次保護。
 const SPLIT_KIND=OFFERING_SOURCE==='assistant'?'assistant':'learn';
 function splitKind(row){return row.source==='assistant'?'assistant':'learn';}
-function splitOwn(row){return row.source===OFFERING_SOURCE;}
-function splitMixed(b){return new Set(b.rows.map(splitKind)).size>1;}
+function splitOwn(row){return row.source===OFFERING_SOURCE&&row.classic===OFFERING_SCOPE.classic&&(row.group||'')===OFFERING_SCOPE.group&&(row.start||'')===(START_PARAM||'');}
+function splitMixed(b){return new Set(b.rows.map(splitKind)).size>1||(b.rows.some(splitOwn)&&!b.rows.every(splitOwn));}
 function splitBatchOwn(b){return b.rows.length>0&&b.rows.every(splitOwn);}
 function ofPendingAll(s=ofRead()){return ofTotal(s.pending)+s.frozen.reduce((a,b)=>a+ofTotal(b.rows),0)+ofTotal(ofJournal(s).map(x=>x.row));}
 function ofPending(s=ofRead()){return ofTotal(s.pending.filter(splitOwn))+s.frozen.reduce((a,b)=>a+ofTotal(b.rows.filter(splitOwn)),0)+ofTotal(ofJournal(s).map(x=>x.row).filter(splitOwn));}
@@ -5379,6 +5379,12 @@ async function ofSaveProfileLocked() {
 }
 let of289ResultSerial=0;
 function ofShowResult(kind,...args){return ofDiag291.display(kind,()=>ofShowResult291Original(kind,...args));}
+function ofScopedHeader(profile,g){
+  const team=typeof g?.teamName==='string'?g.teamName:'';
+  const label=[team,OFFERING_SCOPE.group].filter(Boolean).join('・');
+  ofSetText('of-team-group',label);ofEl('of-team-group').title=label;
+  ofSetText('of-person-title',(profile?.nickname||'我的')+'善行紀錄');
+}
 function ofShowResult291Original(kind,opts={}) {
   ++of289ResultSerial;
   const s=ofRead(), success=kind==='success';
@@ -5386,6 +5392,7 @@ function ofShowResult291Original(kind,opts={}) {
   ofSetText('of-result-status','');ofEl('btn-rejoice-close').textContent=success?'返回首頁':'返回';CombinOfferingUI.result(success);
   if(success){const p=opts.personal||{},g=opts.ranking,scoped=g?.scope==='classic';
     ofSetText('of-classic-title',scoped?g.classicName:(scriptureData.find(x=>x.type==='title')?.text||CURRENT_CLASSIC_ID));
+    ofScopedHeader(s.profile,g);
     const amount=opts.creditedCoins;ofSetText('of-stat-session',Number.isSafeInteger(amount)?String(amount):'—');
     ofSetText('of-result-status',opts.demoView?'推廣示範・查看':opts.previouslyAccepted?'已確認先前批次；上方為本次新增入帳':!scoped||!Array.isArray(g?.globalTotalTop3)?'全體排行榜暫時無法取得':g?.snapshotReused?'共用排行榜（30秒內更新）':'');
     ofEl('of-result-status').title=g?.updated?'排行榜更新：'+new Date(g.updated).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'';
@@ -5411,7 +5418,7 @@ async function ofConfirmLocked() {
     await splitPrepare(ofRequest);
     attempt=await ofStateLock(()=>{
       let s=ofRead();if(!s.profile)return {kind:'profile'};
-      s=ofMergeJournal(s);if(s.frozen.some(splitMixed))throw Error("舊混合供養批次尚待管理者查核，請勿清除網站資料。");const n=ofTotal(s.pending.filter(splitOwn))+s.frozen.filter(splitBatchOwn).reduce((a,b)=>a+ofTotal(b.rows),0),session=Number(s.session[ofSessionKey(OFFERING_SCOPE)]||0),target=ofTarget(s);
+      s=ofMergeJournal(s);if(s.frozen.some(splitMixed))throw Error("舊跨範圍供養批次尚待管理者查核，請勿清除網站資料。");const n=ofTotal(s.pending.filter(splitOwn))+s.frozen.filter(splitBatchOwn).reduce((a,b)=>a+ofTotal(b.rows),0),session=Number(s.session[ofSessionKey(OFFERING_SCOPE)]||0),target=ofTarget(s);
       if(!n&&s.profile.demo!==true)return{kind:'empty'};if(n<target&&!s.profile.demo&&!s.frozen.some(splitBatchOwn))return{kind:'below'};
       const batches=splitFreeze(s);
       // 若另一頁剛好新增逐次日誌，會保留至下一次，不會被這次確認清除。
@@ -5444,6 +5451,7 @@ async function ofConfirmLocked() {
         const rank=await ofRequest({action:'rank',id:profile.id,secret:profile.secret});
         if(serial!==of289ResultSerial||leaderboardOverlay.style.display==='none'||ofRead().profile?.id!==profile.id||!rank.success||!rank.ranking)return;
         const g=rank.ranking;
+        ofScopedHeader(rank.profile||ofRead().profile,g);CombinOfferingUI.result(true);
         const p=rank.personal;if(p){ofSetText('of-global-today',Number.isSafeInteger(p.globalToday)?String(p.globalToday):'—');ofSetText('of-stat-today',Number.isSafeInteger(p.groupToday)?String(p.groupToday):'—');ofSetText('of-stat-life',Number.isSafeInteger(p.total)?ofFmt(p.total):'—');renderOfferingAchievements(ofEl('of-hearts'),p.total);}
         ofRenderRanks(g.scope==='classic'?g.todayTop3:[],'today-rank-list');
         ofRenderRanks(g.globalTotalTop3||(g.scope==='global'?g.totalTop3:[]),'total-rank-list');
