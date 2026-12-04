@@ -5187,7 +5187,7 @@ async function ofConfirmLocked() {
     if(data.status!=='ok'||accepted.size!==ids.length)throw new Error('unconfirmed');
     // Acknowledged ledger is already saved; a ranking failure must never resubmit coins.
     ofShowResult('success',{creditedCoins:data.creditedCoins,previouslyAccepted:data.previouslyAccepted,personal:data.personal,ranking:data.ranking,demoView:data.demoView===true});
-    try{window.CombinOfferingBackup?.success({...profile,...data.profile,secret:profile.secret},'歡喜背書',data.creditedCoins);}catch{}
+    try{window.CombinOfferingBackup?.success({...profile,...data.profile,secret:profile.secret},'歡喜背書',data.personal?.total);}catch{}
     try{triggerOfferingCoinRain(ofEl('of-rain'));}catch(e){}
     // V02.8.9: only the read-only fallback query runs after showing the acknowledged result.
     if(!Array.isArray(data.ranking?.globalTotalTop3)&&data.profile.programOfferingCounts){

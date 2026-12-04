@@ -31,7 +31,7 @@ function make(p,source,coins){
  text(source+'・圓滿供養',180,43);text([p.nickname,p.className].filter(Boolean).join('・'),242,36,'#405D4B');line(286);
  text('學習帳號',340,37);text(p.id,437,p.id.length>10?58:76,'#374E39',true);
  text('學習密碼',502,37);text(p.secret,599,p.secret.length>16?32:76,'#374E39',true);line(661);
- text('本次圓滿供養',708,38);text(Number.isSafeInteger(coins)?coins.toLocaleString('zh-TW')+' 枚':'—',785,62);text(new Date().toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'long',day:'numeric'}),853,34,'#405D4B');line(900);
+ text('歷來累積供養',708,38);text(Number.isSafeInteger(coins)?coins.toLocaleString('zh-TW')+' 枚':'—',785,62);text(new Date().toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'long',day:'numeric'}),853,34,'#405D4B');line(900);
  text('更換手機或帳號密碼遺失時',953,34,'#405D4B');text('可使用此卡恢復原有帳號',1001,34,'#405D4B');text('請妥善保存',1070,44,'#B91C1C');text('切勿轉傳或提供給他人',1130,35,'#B91C1C');
  return c;
 }
