@@ -41,13 +41,11 @@ function show(p,source,coins){
  const c=make(p,source,coins),url=c.toDataURL('image/jpeg',.9);c.width=c.height=0;
  const dialog=document.createElement('dialog');dialog.setAttribute('aria-label','供養身分備份卡');dialog.style.cssText='position:fixed;inset:0;margin:auto;width:min(94vw,900px);max-width:94vw;max-height:96dvh;overflow:auto;box-sizing:border-box;padding:8px;background:#FAF5E9;color:#405D4B;border:2px solid #D4B878;border-radius:12px;text-align:center;z-index:2147483647;';
  const img=document.createElement('img');img.src=url;img.alt='學習帳號及密碼備份卡';img.style.cssText='display:block;max-width:100%;max-height:65dvh;width:auto;height:auto;object-fit:contain;margin:auto;user-select:auto;-webkit-touch-callout:default;';
- const status=document.createElement('p');status.style.cssText='font:bold clamp(16px,4dvh,24px) system-ui;margin:4px;color:#405D4B';status.textContent='供養成功。請將備份卡存入相簿，勿傳給他人。';
+ const status=document.createElement('p');status.style.cssText='font:bold clamp(16px,4dvh,24px) system-ui;margin:4px;color:#405D4B';status.textContent='供養成功。按確認儲存備份卡，勿傳給他人。';
  const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;justify-content:center;gap:6px;';
  function btn(t,fn){const b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText='padding:8px 12px;font:bold clamp(16px,4dvh,24px) system-ui;border-radius:8px;background:#397B48;color:white;border:1px solid #397B48;';b.onclick=fn;actions.append(b);return b;}
  const filename='向日葵供養備份卡-'+new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'})+'.jpg';
- btn('儲存圖片',()=>{try{const a=document.createElement('a');a.href=url;a.download=filename;dialog.append(a);a.click();a.remove();status.textContent='請確認相簿或下載資料夾已保存；iPhone 可長按圖片儲存。';}catch{status.textContent='請長按圖片，選擇儲存影像。';}});
- btn('已儲存・確定',()=>{try{localStorage.setItem(key(p.id),String(day()));}catch{}dialog.close();});
- btn('稍後儲存',()=>dialog.close());
+ btn('確認',()=>{try{const a=document.createElement('a');a.href=url;a.download=filename;dialog.append(a);try{a.click();}finally{a.remove();}try{localStorage.setItem(key(p.id),String(day()));}catch{}dialog.close();}catch{status.textContent='無法直接儲存，請再按確認重試。';}});
  dialog.append(img,status,actions);dialog.addEventListener('close',()=>{active=false;img.removeAttribute('src');dialog.remove();},{once:true});
  (document.fullscreenElement||document.body).append(dialog);try{dialog.showModal();active=true;}catch{dialog.remove();active=false;}
 }
