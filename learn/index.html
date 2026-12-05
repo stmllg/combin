@@ -37,7 +37,7 @@
   </script>
 
   <script src="../shared-offline-client.js"></script>
-  <script src="../shared-account.js?v=02084"></script><script src="../shared-account-card.js?v=031725" defer></script><script src="../shared-offering-ui.js?v=031727" defer></script>
+  <script src="../shared-account.js?v=02084"></script><script src="../shared-account-card.js?v=031726" defer></script><script src="../shared-offering-ui.js?v=031727" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
@@ -5219,7 +5219,7 @@ async function ofConfirmLocked() {
 }
 btnCancelOffering.addEventListener('click',()=>{if(offeringBusy)return;offeringOverlay.style.display='none';});
 btnConfirmOffering.addEventListener('click',ofConfirm);
-btnRejoiceClose.addEventListener('click',()=>{const success=!ofEl('of-success-header').hidden;leaderboardOverlay.style.display='none';if(success)handleReturnToCompanionCard();});
+btnRejoiceClose.addEventListener('click',()=>{const success=!ofEl('of-success-header').hidden;leaderboardOverlay.style.display='none';if(success){handleReturnToCompanionCard();window.CombinOfferingBackup?.home?.();}});
 ofEl('of-entry-name').addEventListener('click',()=>{if(ofRead().profile)ofShowProfile('edit');});
 ofEl('of-profile-open').addEventListener('click',()=>ofShowProfile(ofRead().profile?'edit':'register'));
 ofEl('of-mode-register').addEventListener('click',()=>ofShowProfile('register'));

@@ -49,5 +49,20 @@ function show(p,source,coins){
  dialog.append(img,status,actions);dialog.addEventListener('close',()=>{active=false;img.removeAttribute('src');dialog.remove();},{once:true});
  (document.fullscreenElement||document.body).append(dialog);try{dialog.showModal();active=true;}catch{dialog.remove();active=false;}
 }
-window.CombinOfferingBackup=Object.freeze({success(p,source,coins){try{if(!p||!/^BS[0-9]{6}$|^BS[0-9A-F]{12}$/.test(p.id)||typeof p.secret!=='string'||!p.secret||!due(p))return;const snapshot={id:p.id,secret:p.secret,nickname:p.nickname,className:p.className,demo:p.demo===true};setTimeout(()=>{try{show(snapshot,source,coins);}catch{}},0);}catch{}}});
+// Only defer the existing card; no changes to the ledger, card or five-day rule.
+const HOME_KEY='combin-offering-card-return-home-v1';
+let pending=null;
+function afterHome(item){
+ if(!item)return;
+ try{const p=window.CombinAccount?.profile();if(!p||p.id!==item.id||!due(p))return;
+   const snapshot={id:p.id,secret:p.secret,nickname:p.nickname,className:p.className,demo:p.demo===true};
+   setTimeout(()=>{try{show(snapshot,item.source,item.coins);}catch{}},0);
+ }catch{}
+}
+window.CombinOfferingBackup=Object.freeze({
+ success(p,source,coins){try{if(!p||!/^BS[0-9]{6}$|^BS[0-9A-F]{12}$/.test(p.id)||typeof p.secret!=='string'||!p.secret)return;pending={id:p.id,source,coins};}catch{}},
+ home(){const item=pending;pending=null;afterHome(item);},
+ transferHome(){try{const p=window.CombinAccount?.profile();if(pending&&p&&p.id===pending.id&&due(p))sessionStorage.setItem(HOME_KEY,JSON.stringify(pending));pending=null;}catch{}},
+ receiveHome(){try{if(window.top!==window)return;const raw=sessionStorage.getItem(HOME_KEY);if(!raw)return;const item=JSON.parse(raw);sessionStorage.removeItem(HOME_KEY);afterHome(item);}catch{}}
+});
 })();

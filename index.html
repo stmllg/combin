@@ -54,7 +54,7 @@
 #teacher-error{grid-column:2;grid-row:1 / 5;}
 </style><style>
 #entry-account[hidden]{display:none!important}#entry-account{position:fixed;inset:0;z-index:300;overflow:auto;background:#fff9e8;color:#59482c;padding:16px;display:block;overscroll-behavior:contain}#entry-account article{max-width:650px;margin:auto;text-align:center}#entry-account h1{font-size:clamp(26px,6vw,38px);margin:12px 0}#entry-account p{font-size:20px;line-height:1.5}#entry-account button,#entry-account input:not([type=checkbox]):not([type=file]){font:inherit;font-size:22px;border:1px solid #a88e5a;border-radius:10px;padding:12px;width:100%;margin:5px 0;min-height:48px}#entry-account button{background:#e9dfca;color:#59482c;font-weight:bold;cursor:pointer}#entry-account button.primary{background:#287b40;color:white}#entry-account button:disabled{opacity:.55}#entry-account label{display:block;text-align:left;font-size:20px}#entry-account [hidden]{display:none!important}#entry-account [role=status]{color:#923f28;white-space:pre-wrap;overflow-wrap:anywhere}#entry-account details{text-align:left;font-size:17px;margin:12px 0}
-</style><script src="shared-account.js?v=02084"></script><script src="shared-account-card.js?v=03177"></script><script src="entry-account.js?v=03177" defer></script><style id="combin-v319-shell">
+</style><script src="shared-account.js?v=02084"></script><script src="shared-account-card.js?v=031726"></script><script src="entry-account.js?v=03177" defer></script><style id="combin-v319-shell">
 #stage[hidden],#loading[hidden],main[hidden]{display:none!important}
 #stage{position:fixed;inset:0;background:#fff;overflow:hidden;z-index:250}#stage iframe{display:block;border:0;width:100%;height:100%}#loading{position:absolute;inset:0;display:grid;place-items:center;background:#f3f4e9;font-size:26px;pointer-events:none}#stage:fullscreen{width:100%;height:100%;background:#fff}
 </style>
@@ -142,6 +142,7 @@ function entryLayout(){
   guide.querySelectorAll('.guide-page').forEach(el=>el.hidden=Number(el.dataset.page)!==page);
   rotate.hidden=show||!portrait||!document.getElementById('teacher-player').hidden;main.inert=show||!rotate.hidden;
   if(show){if(page===2)rememberSetupSeen();scheduleGuideFit();}
+  if(!main.hidden&&!main.inert&&document.getElementById("teacher-player").hidden)window.CombinOfferingBackup?.receiveHome?.();
 }
 function dismissEntryGuide(){if(entryLine&&!entryStandalone)return;rememberSetupSeen();manualGuide=false;initialGuide=false;entryLayout();}
 function openSetup(){if(entryLine&&!entryStandalone)return;manualGuide=true;entryLayout();guide.scrollTop=0;}
