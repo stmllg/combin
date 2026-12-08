@@ -2956,6 +2956,7 @@
       guideStage.style.left=(w-cw)/2+'px';guideStage.style.top=(h-ch)/2+'px';
     }
     function combinResetPages(){
+      combinClearPdfBrowseHold();
       combinPageEpoch++;combinPages=null;combinPageSource=null;combinPageBuffer=null;combinShown=-1;combinWanted=-1;combinPageCache=new Map();combinPageJobs=new Map();
       centerCore.classList.remove('combin-fixed-pages');centerCore.style.backgroundColor='';
       guideStage.style.width='';guideStage.style.left='';guideStage.style.top='';guideStage.style.height='';
@@ -2999,14 +3000,73 @@
       guideLine.style.display=markALine.style.display=markBLine.style.display=redDot.style.display='none';
       return combinRenderPage(pageIndex).then(commit).catch(e=>{console.error(e);showToast('人工分頁顯示失敗：'+e.message,5000);});
     }
-    function combinBrowsePage(dir){
-      if(!combinPages||isGuideActive||!['mode3','mode4'].includes(currentCoreMode))return false;
-      const i=Math.max(0,Math.min(combinPages.pages.length-1,combinWanted+dir));void combinShowPage(i);return true;
+    // PDF 手動瀏覽：只暫停畫面自動定位，不停止自讀或錄音、不改變目前辨識句。
+    const COMBIN_PDF_BROWSE_IDLE_MS=3000;
+    let combinWheelAt=0,combinTouch=null,combinPdfBrowseUntil=0,combinPdfBrowseTimer=null;
+    function combinClearPdfBrowseHold(){
+      clearTimeout(combinPdfBrowseTimer);combinPdfBrowseTimer=null;combinPdfBrowseUntil=0;combinTouch=null;
     }
-    let combinWheelAt=0,combinTouch=null;
-    centerCore.addEventListener('wheel',e=>{if(!combinPages||!['mode3','mode4'].includes(currentCoreMode))return;e.preventDefault();if(Math.abs(e.deltaY)>8&&Date.now()-combinWheelAt>280){combinWheelAt=Date.now();combinBrowsePage(Math.sign(e.deltaY));}},{passive:false});
-    centerCore.addEventListener('touchstart',e=>{combinTouch=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null;},{passive:true});
-    centerCore.addEventListener('touchend',e=>{if(!combinTouch||!e.changedTouches.length)return;const dx=e.changedTouches[0].clientX-combinTouch[0],dy=e.changedTouches[0].clientY-combinTouch[1];combinTouch=null;if(Math.abs(dy)>45&&Math.abs(dy)>Math.abs(dx)*1.5)combinBrowsePage(dy<0?1:-1);},{passive:true});
+    function combinPdfFollowPaused(){
+      return currentCoreMode==='mode3'&&isGuideActive&&
+        (!!(combinTouch&&combinTouch.vertical)||Date.now()<combinPdfBrowseUntil);
+    }
+    function combinPausePdfFollow(){
+      if(currentCoreMode!=='mode3'||!isGuideActive)return;
+      combinPdfBrowseUntil=Date.now()+COMBIN_PDF_BROWSE_IDLE_MS;
+      clearTimeout(combinPdfBrowseTimer);
+      const epoch=combinPageEpoch;
+      combinPdfBrowseTimer=setTimeout(()=>{
+        combinPdfBrowseTimer=null;combinPdfBrowseUntil=0;
+        if(epoch!==combinPageEpoch||currentCoreMode!=='mode3'||!isGuideActive||
+          (combinTouch&&combinTouch.vertical)||isSelectingMarkA||isSelectingMarkB)return;
+        // 固定分頁：停止手動瀏覽後，回到正在辨識的句子所在頁。
+        if(combinPages){
+          const line=parsedTextLines[currentLineIndex];
+          if(line&&line.pageIndex!==combinWanted)scrollToAlignTop(currentLineIndex);
+        }
+      },COMBIN_PDF_BROWSE_IDLE_MS);
+    }
+    function combinBrowsePage(dir){
+      if(!combinPages||!['mode3','mode4'].includes(currentCoreMode))return false;
+      const i=Math.max(0,Math.min(combinPages.pages.length-1,combinWanted+dir));
+      if(i===combinWanted)return false;
+      combinPausePdfFollow();void combinShowPage(i);return true;
+    }
+    centerCore.addEventListener('wheel',e=>{
+      if(!['mode3','mode4'].includes(currentCoreMode))return;
+      if(!combinPages){
+        if(Math.abs(e.deltaY)>0&&Math.abs(e.deltaY)>Math.abs(e.deltaX))combinPausePdfFollow();
+        return;
+      }
+      e.preventDefault();
+      if(Math.abs(e.deltaY)>8&&Date.now()-combinWheelAt>280){
+        combinWheelAt=Date.now();combinBrowsePage(Math.sign(e.deltaY));
+      }
+    },{passive:false});
+    centerCore.addEventListener('touchstart',e=>{
+      if(e.touches.length!==1||!['mode3','mode4'].includes(currentCoreMode)){combinTouch=null;return;}
+      const t=e.touches[0];
+      combinTouch={id:t.identifier,x:t.clientX,y:t.clientY,mode:currentCoreMode,epoch:combinPageEpoch,vertical:false};
+    },{passive:true});
+    centerCore.addEventListener('touchmove',e=>{
+      if(!combinTouch||e.touches.length!==1||combinTouch.mode!==currentCoreMode||combinTouch.epoch!==combinPageEpoch){combinTouch=null;return;}
+      const t=e.touches[0];if(t.identifier!==combinTouch.id)return;
+      const dx=t.clientX-combinTouch.x,dy=t.clientY-combinTouch.y;
+      if(Math.abs(dy)>=12&&Math.abs(dy)>Math.abs(dx)*1.2)combinTouch.vertical=true;
+    },{passive:true});
+    centerCore.addEventListener('touchend',e=>{
+      const g=combinTouch;combinTouch=null;
+      if(!g||g.mode!==currentCoreMode||g.epoch!==combinPageEpoch)return;
+      const t=Array.from(e.changedTouches).find(t=>t.identifier===g.id);if(!t)return;
+      const dx=t.clientX-g.x,dy=t.clientY-g.y;
+      if(Math.abs(dy)>=24&&Math.abs(dy)>Math.abs(dx)*1.2){
+        if(!combinPages||!combinBrowsePage(dy<0?1:-1))combinPausePdfFollow();
+      }else if(g.vertical)combinPausePdfFollow();
+    },{passive:true});
+    centerCore.addEventListener('touchcancel',()=>{
+      const g=combinTouch;combinTouch=null;
+      if(g&&g.vertical&&g.mode===currentCoreMode&&g.epoch===combinPageEpoch)combinPausePdfFollow();
+    },{passive:true});
     if(window.ResizeObserver)new ResizeObserver(()=>{if(combinPages){combinFitPage();updateVisualDisplay();}}).observe(centerCore);
     window.addEventListener('resize',()=>{if(combinPages){combinFitPage();updateVisualDisplay();}});
 
@@ -5544,6 +5604,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       }else currentLineIndex=Math.max(a,Math.min(b,currentLineIndex+dir));
       currentCharIndexFloat=0;isUserManualScrolling=false;
       z117Continuing=!manual&&dir>0&&currentLineIndex>a;z107Reset(wait);if(!z108MicReady())z107Status((practicePhase==='completed'&&isIndependentModeUnlocked()?'收音未啟動，請檢查麥克風':'收音未啟動，請檢查麥克風'),'warn');
+      if(manual)combinClearPdfBrowseHold();
       z107DrawLine();scrollToAlignTop(currentLineIndex);updateModeButtonsStyle();saveCurrentAppState();
     }
     async function z108RecoverMic(){
@@ -5566,6 +5627,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       if(!z108MicReady())void z108RecoverMic();
     }
     function haltGuideRunnerImmediately() {
+      combinClearPdfBrowseHold();
       isGuideActive=false; z107Generation++;
       joy109Disconnect();z113Pending=-1;z109StopAnim();z113ShowSetting();
       z107State=null;z107LastVoice=false;z107Status('');
@@ -5582,6 +5644,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     function z107RestartCycle(){isGuideActive=true;startGuideRunner();updateModeButtonsStyle();}
 
     function scrollToAlignTop(idx) {
+      if(combinPdfFollowPaused())return;
       if(combinPages){const line=parsedTextLines[idx];if(line)void combinShowPage(line.pageIndex);return;}
       if (isUserManualScrolling) return; 
       const line = parsedTextLines[idx];
