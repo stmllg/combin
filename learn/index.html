@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>歡喜背書 COMBIN V02.01</title><script>(function(){var u=navigator.userAgent,m=/Android|iPhone|iPad|iPod/i.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(/\bLine\//i.test(u)||(m&&matchMedia('(orientation: portrait)').matches)){location.replace('../index.html'+location.search);}})();</script>
+  <title>歡喜背書 COMBIN V02.01</title><script>(function(){var u=navigator.userAgent,m=/Android|iPhone|iPad|iPod/i.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(/\bLine\//i.test(u)||(m&&matchMedia('(orientation: portrait)').matches)){var p=new URLSearchParams(location.search);if(p.has('combinTestClassic')){p.delete('combinTestClassic');location.replace('../index.html'+(p.toString()?'?'+p.toString():''));}else{location.replace('../index.html'+location.search);}}})();</script>
 
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,7 +13,13 @@
   <script>
     // 測試版本：取消 MD5 / k 參數限制；保留原本經典、群組、日期的解析方式。
     const urlParams = new URLSearchParams(window.location.search);
-    const CLASSIC_PARAM = urlParams.get('classic');
+    const COMBIN_TEST_REQUESTED = urlParams.has('combinTestClassic');
+    const COMBIN_TEST_ID = urlParams.get('combinTestClassic') || '';
+    const COMBIN_TEST_MODE = COMBIN_TEST_REQUESTED;
+    const COMBIN_TEST_MEMORY = new Map();
+    let combinTestCoins = 0;
+    let combinTestAuthorized = false;
+    const CLASSIC_PARAM = COMBIN_TEST_MODE ? COMBIN_TEST_ID : urlParams.get('classic');
     const GROUP_PARAM = urlParams.get('g') || urlParams.get('group') || 'def';
     const START_PARAM = urlParams.get('s') || urlParams.get('start') || '';
 
@@ -37,6 +43,7 @@
   </script>
 
   <script src="../shared-offline-client.js"></script>
+  <script src="../classic-discovery.js" defer></script>
   <script src="../shared-account.js?v=02084"></script><script src="../shared-account-card.js?v=031726" defer></script><script src="../shared-offering-ui.js?v=031727" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -1158,8 +1165,28 @@
 #longCardHeader{line-height:1.2;}
 #cardIdInline,#longCardFooter{line-height:1.25;}
 #longCardFooter{left:8px;right:8px;bottom:5px;width:auto;}
+</style><style id="combin-classic-test-style">
+#btn-test-classic[hidden],#combin-test-exit[hidden],#combin-test-picker[hidden]{display:none!important}
+#companionActionsRow #btn-test-classic:not([hidden]){position:absolute;bottom:calc(100% + 4px);left:var(--test-btn-left,2px);width:var(--test-btn-width,25%);min-height:clamp(30px,10dvh,48px)!important;background:#DCEBD1!important;color:#244D34!important;border:1px solid #789667!important;font-size:clamp(11px,min(4.5dvh,3.1cqw),32px)!important;z-index:31}
+#combin-test-picker{position:fixed;inset:0;z-index:100001;background:rgba(4,7,15,.88);display:flex;align-items:center;justify-content:center;padding:8px}
+#combin-test-panel{width:min(94vw,760px);max-height:94dvh;display:flex;flex-direction:column;gap:8px;background:#F9F4E6;color:#354932;border:2px solid #BDA879;border-radius:14px;padding:12px;overflow:hidden}
+#combin-test-panel h2{font-size:clamp(18px,5dvh,30px);text-align:center}
+#combin-test-panel p{font-size:clamp(13px,3.5dvh,19px);text-align:center}
+#combin-test-list{display:flex;flex-direction:column;gap:5px;overflow:auto;min-height:0;touch-action:pan-y}
+#combin-test-panel button{flex-shrink:0;background:#FDFBF3;color:#264D36;border:1px solid #BDA879;border-radius:8px;padding:8px;font-weight:700;font-size:clamp(15px,4.6dvh,24px);overflow-wrap:anywhere}
+#combin-test-panel button:disabled{opacity:.6}
+#combin-test-exit{position:fixed;z-index:9999;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);background:#395E47;color:white;border:1px solid #C8DDB9;border-radius:0 0 8px 8px;font-size:clamp(11px,2.7dvh,16px);font-weight:700;padding:3px 10px;max-width:65vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style></head>
 <body>
+  <div id="combin-test-picker" hidden role="dialog" aria-modal="true" aria-labelledby="combin-test-heading">
+    <div id="combin-test-panel">
+      <h2 id="combin-test-heading">選擇測試經典</h2>
+      <p id="combin-test-status" role="status">僅供推廣帳號測試，不記錄進度、不供養。</p>
+      <div id="combin-test-list"></div>
+      <button type="button" onclick="combinCloseClassicPicker()">取消</button>
+    </div>
+  </div>
+  <button id="combin-test-exit" type="button" hidden onclick="combinExitClassicTest()">教材測試・結束測試</button>
 
   <div id="standalone-video-overlay">
     <div class="side-wing standalone-left"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"><button type="button" class="square-btn" id="standalone-home">返回<br>首頁</button></div></div>
@@ -1188,6 +1215,7 @@
 
       <div class="companion-actions-row" id="companionActionsRow">
         <button hidden style="display:none!important" id="combin-offline-download" class="btn-card-setting" type="button" onclick="combinDownloadAll()">離線下載</button>
+        <button id="btn-test-classic" class="btn-card-setting" type="button" hidden onclick="combinChooseClassicTest()">選擇測試經典</button>
         <button id="btn-card-setting-dynamic" class="btn-card-setting" onclick="openScheduleModalWithFullscreen()" style="display: inline-block;">⚙️ 排程設定</button>
         <button class="btn-card-orange" onclick="returnToCombinHome()">返回首頁</button>
         <button id="btn-card-offering-dynamic" class="btn-card-orange" onclick="handleOfferingClick()" style="display: inline-block; background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%); color: #FEF3C7; border: 1.5px solid #FDE68A;">背書供養</button>
@@ -1379,12 +1407,14 @@
 
     const classicStorage = {
       getItem(key) {
-        return localStorage.getItem(NAMESPACE_KEY + '::' + key);
+        return COMBIN_TEST_MODE ? (COMBIN_TEST_MEMORY.get(key) ?? null) : localStorage.getItem(NAMESPACE_KEY + '::' + key);
       },
       setItem(key, value) {
+        if (COMBIN_TEST_MODE) { COMBIN_TEST_MEMORY.set(key, String(value)); return; }
         localStorage.setItem(NAMESPACE_KEY + '::' + key, value);
       },
       removeItem(key) {
+        if (COMBIN_TEST_MODE) { COMBIN_TEST_MEMORY.delete(key); return; }
         localStorage.removeItem(NAMESPACE_KEY + '::' + key);
       }
     };
@@ -1651,6 +1681,7 @@
     }
 
     function isIndependentModeUnlocked() {
+      if (COMBIN_TEST_MODE) return combinTestAuthorized;
       if (practicePhase === 'completed') return true;
       joy109RecoverCredit();
       const savedStr = classicStorage.getItem('APP_SAVED_STATE_V971');
@@ -1953,6 +1984,7 @@
     }, { passive: true });
 
     function handleReturnToCompanionCard() {
+      if (COMBIN_TEST_MODE) { combinExitClassicTest(); return; }
       saveCurrentAppState();
       of02ClearStageConfirmation();
       haltGuideRunnerImmediately();
@@ -2286,6 +2318,7 @@
     }
 
     function getRealTargetDay() {
+      if (COMBIN_TEST_MODE) return 1; // 測試不套用原連結的排程日期。
       const urlParams = new URLSearchParams(window.location.search);
       let targetDay = 1;
       const startStr = urlParams.get('s') || urlParams.get('start');
@@ -2667,6 +2700,7 @@
       if (totalDisplay) totalDisplay.textContent = CLASSIC_TOTAL_SENTENCES + '句';
       if (completedInput) completedInput.max = String(CLASSIC_TOTAL_SENTENCES);
 
+      if (COMBIN_TEST_MODE) return;
       // 每次載入均以固定日期與步幅重新產生排程，不承接舊版進度驅動的快取。
       let savedSettings = {};
       try { savedSettings = JSON.parse(classicStorage.getItem('USER_SCHEDULE_SETTINGS_V971') || '{}'); } catch (e) {}
@@ -2757,6 +2791,15 @@
     }
 
     function applyScheduleToState(prefixMsg = "") {
+      if (COMBIN_TEST_MODE) {
+        if (!combinTestAuthorized) return false;
+        practicePhase = 'completed';
+        currentDayPlan = {day:1,start:1,end:CLASSIC_TOTAL_SENTENCES,repeat:1,cStart:null,cEnd:null,cRepeat:0};
+        currentCycleCount = 0;
+        setupStageRange();
+        isScheduleRepeatLocked = false;
+        return true;
+      }
       if (isManualSelected) return false;
 
       try {
@@ -3376,14 +3419,14 @@
     // V3.1.7.19: one shared self-reading guide choice, independent of account.
     function z717GuideMode(){
       if(window.__combinLearnGuideMode==='dot'||window.__combinLearnGuideMode==='line')return window.__combinLearnGuideMode;
-      try{window.__combinLearnGuideMode=localStorage.getItem('combin_learn_guide_mode_v1')==='line'?'line':'dot';}
+      try{window.__combinLearnGuideMode=(COMBIN_TEST_MODE?classicStorage.getItem('combin_learn_guide_mode_v1'):localStorage.getItem('combin_learn_guide_mode_v1'))==='line'?'line':'dot';}
       catch(_){window.__combinLearnGuideMode='dot';}
       return window.__combinLearnGuideMode;
     }
     function z717SelectGuide(mode){
       if(currentCoreMode!=='mode3'||(mode!=='dot'&&mode!=='line'))return;
       window.__combinLearnGuideMode=mode;
-      try{localStorage.setItem('combin_learn_guide_mode_v1',mode);}catch(_){}
+      try{if(COMBIN_TEST_MODE)classicStorage.setItem('combin_learn_guide_mode_v1',mode);else localStorage.setItem('combin_learn_guide_mode_v1',mode);}catch(_){}
       updateModeButtonsStyle();
       if(mode==='line')redDot.style.display='none';
       if(isGuideActive)z107DrawLine();
@@ -3691,6 +3734,7 @@
       if (img.decode) await img.decode().catch(() => {});
     }
     function returnToCombinHome(){
+      if (COMBIN_TEST_MODE) { combinExitClassicTest(); return; }
       exitFullscreenMode();
       saveCurrentAppState();
       const u=new URL('../index.html',location.href);
@@ -3705,7 +3749,9 @@
       if(!stage||!stage.clientWidth||!stage.clientHeight)return;
       const share=stage.classList.contains('share-output');
       const actions=document.getElementById('companionActionsRow');
-      const actionH=(!share&&actions&&actions.getClientRects().length)?actions.offsetHeight:0;
+      const testButton=document.getElementById('btn-test-classic');
+      const testHeight=(!share&&testButton&&!testButton.hidden&&testButton.getClientRects().length)?testButton.offsetHeight+4:0;
+      const actionH=(!share&&actions&&actions.getClientRects().length)?actions.offsetHeight+testHeight:0;
       for(const long of [true,false]){
         const box=document.getElementById(long?'textContainerLongCard':'textContainer');
         if(!box||!box.getClientRects().length||getComputedStyle(box).display==='none')continue;
@@ -4017,7 +4063,7 @@
       const credit=JSON.parse(raw);
       if(credit.pending){
         const p=credit.pending;
-        localStorage.setItem(OFFERING_JOURNAL_PREFIX+p.id,JSON.stringify(p.row));
+        if(COMBIN_TEST_MODE){combinTestCoins+=p.row.coins;}else localStorage.setItem(OFFERING_JOURNAL_PREFIX+p.id,JSON.stringify(p.row));
         if(!credit.lines.includes(p.line))credit.lines.push(p.line);
         delete credit.pending;
         classicStorage.setItem(FOLLOW313_KEY,JSON.stringify(credit));
@@ -4920,9 +4966,10 @@ function ofCredentialChars(alphabet,n){let value='';const limit=256-256%alphabet
 function ofNewCredentials(){return {id:'BS'+ofCredentialChars('0123456789',6),secret:ofCredentialChars('ABCDEFGHJKLMNPQRSTUVWXYZ23456789',6)};}
 function ofValidCredentials(id,secret){return (/^BS[0-9]{6}$/.test(id)&&/^[A-HJ-NP-Z2-9]{6}$/.test(secret))||(/^BS[0-9A-F]{12}$/.test(id)&&/^[0-9a-f]{32}$/.test(secret));}
 function ofRead() { return CombinAccount.ledger(OFFERING_STATE_KEY); }
-function ofWrite(s) { CombinAccount.writeLedger(OFFERING_STATE_KEY,s); }
+function ofWrite(s) { if(COMBIN_TEST_MODE)throw Error('教材測試模式不寫入正式帳本'); CombinAccount.writeLedger(OFFERING_STATE_KEY,s); }
 function ofTotal(rows) { return rows.reduce((a,r)=>a+Number(r.coins||0),0); }
 function ofJournal(s=ofRead()) {
+  if(COMBIN_TEST_MODE)return [];
   const applied=new Set(s.applied||[]),keys=[];
   for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(OFFERING_JOURNAL_PREFIX))keys.push(k);}
   const rows=[];for(const k of keys){const id=k.slice(OFFERING_JOURNAL_PREFIX.length);if(applied.has(id))continue;const raw=localStorage.getItem(k);if(raw===null)continue;const row=JSON.parse(raw);if(!row||!Number.isSafeInteger(row.coins)||row.coins<=0)throw new Error('journal');rows.push({id,row});}return rows;
@@ -4962,6 +5009,7 @@ async function splitPrepare291Original(send){
 function ofStateLock(fn){return ofDiag291.run("本機資料鎖與處理（可能含連線）",()=>ofStateLock291Original(fn));}
 function ofStateLock291Original(fn){return CombinAccount.stateLock(fn);}
 function ofMergeJournal(s){
+  if(COMBIN_TEST_MODE)throw Error('教材測試模式不合併正式紀錄');
   follow313Recover();
   joy109RecoverCredit();
   const rows=ofJournal(s);
@@ -4977,10 +5025,11 @@ function ofUpdateEntry(s,row) {
   const same=s.pending.find(r=>['date','classic','group','start','source'].every(k=>r[k]===row[k]));
   if(same) same.coins+=row.coins; else s.pending.push(row);
 }
-function getStoredCoins() { try { return ofPending(); } catch(e) { return 0; } }
+function getStoredCoins() { if(COMBIN_TEST_MODE)return combinTestCoins; try { return ofPending(); } catch(e) { return 0; } }
 function addCoins(amount) {
   amount=Number(amount);
   if(!Number.isSafeInteger(amount)||amount<=0)return getStoredCoins();
+  if(COMBIN_TEST_MODE){combinTestCoins+=amount;return combinTestCoins;}
   try {
     const row={date:ofDay(),classic:CURRENT_CLASSIC_ID,group:urlParams.get('g')||urlParams.get('group')||'',start:START_PARAM||'',source:OFFERING_SOURCE,coins:amount};
     // 每次原有背誦完成事件都先同步寫入獨立日誌，即使另一個版本同時開啟也不覆寫。
@@ -5025,6 +5074,7 @@ const ofDiag291=(()=>{
 
 function ofRequest(payload){return ofDiag291.request(payload,ctx=>ofRequest291Original(payload,ctx));}
 async function ofRequest291Original(payload,diagCtx) {
+  if(COMBIN_TEST_MODE)throw Error('教材測試模式不連線雲端供養');
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),22000);
   try {
@@ -5052,6 +5102,7 @@ function ofRefreshEntry() {
   ofSetText('of-entry-hint','');
 }
 async function handleOfferingClick() {
+  if(COMBIN_TEST_MODE){showToast('教材測試模式，不供養、不記錄',2500);return;}
   if(offeringBusy) return;
   // V02.8.3: user click requests browser fullscreen; the offering dialog still opens.
   try {
@@ -5091,7 +5142,7 @@ function ofRevealRecovery(p,created) {
   ofSetText('of-recovery-label',(created?'帳號已建立！請儲存個人帳號卡':'更換手機時使用 ID 與密碼登入')+'：'+p.id);
   if(created){ofEl('of-profile-save').hidden=true;ofEl('of-register-fields').hidden=true;ofEl('of-mode-register').hidden=true;ofEl('of-mode-login').hidden=true;ofEl('of-profile-back').textContent=window.CombinOfferingUI?.pending()?'已儲存，開始下載':'返回';}
 }
-function ofSaveProfile(){if(offeringBusy)return;return CombinAccount.actionLock(ofSaveProfileLocked).catch(e=>ofSetText('of-profile-hint',e.message||'帳號處理失敗'));}
+function ofSaveProfile(){if(COMBIN_TEST_MODE)return;if(offeringBusy)return;return CombinAccount.actionLock(ofSaveProfileLocked).catch(e=>ofSetText('of-profile-hint',e.message||'帳號處理失敗'));}
 async function ofSaveProfileLocked() {
   if(offeringBusy)return;
   let s;
@@ -5123,7 +5174,7 @@ async function ofSaveProfileLocked() {
     const data=await ofRequest(req);
     if(!data.success||!data.profile){ofSetText('of-profile-hint',data.code==='rate'?'登入錯誤次數過多，請稍後再試':data.code==='auth'?'帳號或密碼不正確':data.code==='collision'?'ID 建立衝突，請重新開啟設定':'暫時無法處理帳號，請稍後再試');if(data.code==='collision'&&mode==='register'){s=ofRead();s.draft=null;ofWrite(s);}return;}
     s=await ofStateLock(()=>{const latest=ofRead();if(latest.profile&&latest.profile.id!==cred.id)throw new Error('account_changed');latest.profile={...data.profile,secret:cred.secret,count:Math.max(Number(data.profile.count||0),Number(latest.profile?.count||0))};latest.draft=null;ofWrite(latest);return latest;});
-    await CombinAccount.flushBackup();ofRefreshEntry();ofSetText('of-profile-hint',mode==='edit'?'個人資料已更新':'帳號已確認');
+    await CombinAccount.flushBackup();ofRefreshEntry();combinRefreshClassicTestButton();ofSetText('of-profile-hint',mode==='edit'?'個人資料已更新':'帳號已確認');
     if(mode==='register'){ofRevealRecovery(s.profile,true);ofSetText('of-profile-hint',CombinAccount.warning);try{CombinAccount.showCard(s.profile);}catch(e){ofSetText('of-profile-hint',CombinAccount.warning+' 可按儲存帳號卡重試。');}}
     else {ofEl('of-profile-panel').hidden=true;ofEl('of-entry-panel').hidden=false;if(window.CombinOfferingUI?.pending()){offeringOverlay.style.display='none';await CombinOfferingUI.complete();}}
   }catch(e){ofSetText('of-profile-hint','帳號連線或保存未完成，請稍後再試');}
@@ -5161,7 +5212,7 @@ function ofShowResult291Original(kind,opts={}) {
 }
 function renderOfferingAchievements(node,total){CombinOfferingUI.achievements(node,total);}
 function ofRenderRanks(list,container='today-rank-list'){CombinOfferingUI.rankRows(ofEl(container),list,'of-rank-item');}
-function ofConfirm(){if(offeringBusy)return;const diagRun=ofDiag291.begin();return ofDiag291.run("供養主流程（含操作鎖）",()=>CombinAccount.actionLock(()=>ofDiag291.run("取得操作鎖後",ofConfirmLocked))).finally(()=>ofDiag291.finish(diagRun)).catch(e=>ofSetText('of-entry-hint',e.message||'供養處理失敗'));}
+function ofConfirm(){if(COMBIN_TEST_MODE)return;if(offeringBusy)return;const diagRun=ofDiag291.begin();return ofDiag291.run("供養主流程（含操作鎖）",()=>CombinAccount.actionLock(()=>ofDiag291.run("取得操作鎖後",ofConfirmLocked))).finally(()=>ofDiag291.finish(diagRun)).catch(e=>ofSetText('of-entry-hint',e.message||'供養處理失敗'));}
 async function ofConfirmLocked() {
   if(offeringBusy)return;
   ofSetBusy(true);ofSetText('of-entry-hint','');let attempt,ackSaved=false;
@@ -5224,14 +5275,14 @@ ofEl('of-entry-name').addEventListener('click',()=>{if(ofRead().profile)ofShowPr
 ofEl('of-profile-open').addEventListener('click',()=>ofShowProfile(ofRead().profile?'edit':'register'));
 ofEl('of-mode-register').addEventListener('click',()=>ofShowProfile('register'));
 ofEl('of-mode-login').addEventListener('click',()=>ofShowProfile('login'));
-ofEl('of-new-short').addEventListener('click',()=>CombinAccount.actionLock(async()=>{
+ofEl('of-new-short').addEventListener('click',()=>{if(COMBIN_TEST_MODE)return;return CombinAccount.actionLock(async()=>{
   if(offeringBusy)return;
   try{const s=ofRead();if(!s.profile||s.profile.id.length<=8)return;
     CombinAccount.assertCanSwitch();
     if(!window.confirm('改用新帳號後，新帳號的福慧幣從零開始。舊帳號及其雲端紀錄仍保留。確定改用新帳號？'))return;
     await ofStateLock(()=>{const latest=ofRead();if(latest.profile?.id!==s.profile.id||ofPendingAll(latest)>0)throw new Error('state_changed');latest.profile=null;latest.draft={nickname:s.profile.nickname,className:s.profile.className,consent:s.profile.consent};latest.session={};CombinAccount.explicitReset(OFFERING_STATE_KEY,latest);});ofShowProfile('register');
   }catch(e){ofSetText('of-profile-hint',e.message||'無法切換帳號，請稍後再試');}
-}).catch(e=>ofSetText('of-profile-hint',e.message||'無法切換帳號')));
+}).catch(e=>ofSetText('of-profile-hint',e.message||'無法切換帳號'));});
 ofEl('of-profile-save').addEventListener('click',ofSaveProfile);
 ofEl('of-profile-back').addEventListener('click',()=>{if(offeringBusy)return;if(window.CombinOfferingUI?.pending()){offeringOverlay.style.display='none';void CombinOfferingUI.back();return;}ofEl('of-profile-panel').hidden=true;ofEl('of-entry-panel').hidden=false;ofRefreshEntry();});
 ofEl('of-show-secret').addEventListener('click',()=>{const p=ofRead().profile;if(!p)return;const showing=ofEl('of-recovery-code').textContent===p.secret;ofSetText('of-recovery-code',showing?'•'.repeat(p.secret.length):p.secret);ofEl('of-show-secret').textContent=showing?'顯示密碼':'隱藏密碼';});
@@ -5287,8 +5338,8 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     function joy109CycleKey(){return [getNormalizedDateStr(),practicePhase,markA_Index,markB_Index,currentCycleCount].join('|');}
     let joy109ResumeOnVisible=false;
     let joy109Credit={key:'',lines:[]};
-    function joy109CreditLine(){const key=joy109CycleKey();if(joy109Credit.key!==key)joy109Credit={key,lines:[]};if(joy109Credit.lines.includes(currentLineIndex))return true;const id=ofRandom(16),row={date:ofDay(),classic:CURRENT_CLASSIC_ID,group:urlParams.get('g')||urlParams.get('group')||'',start:START_PARAM||'',source:OFFERING_SOURCE,coins:1};const next={key,lines:[...joy109Credit.lines,currentLineIndex]};try{classicStorage.setItem('JOY109_PENDING',JSON.stringify({id,row,credit:next}));localStorage.setItem(OFFERING_JOURNAL_PREFIX+id,JSON.stringify(row));joy109Credit=next;saveCurrentAppState();classicStorage.removeItem('JOY109_PENDING');return true;}catch(e){z107Status('儲存異常，請檢查手機空間','warn');return false;}}
-    function joy109RecoverCredit(){try{const raw=classicStorage.getItem('JOY109_PENDING');if(!raw)return;const p=JSON.parse(raw);const st=JSON.parse(classicStorage.getItem('APP_SAVED_STATE_V971')||'{}');if(!st.joy109Credit||st.joy109Credit.key!==p.credit.key||!p.credit.lines.every(i=>st.joy109Credit.lines.includes(i))){localStorage.setItem(OFFERING_JOURNAL_PREFIX+p.id,JSON.stringify(p.row));st.joy109Credit=p.credit;classicStorage.setItem('APP_SAVED_STATE_V971',JSON.stringify(st));}classicStorage.removeItem('JOY109_PENDING');}catch(e){console.warn('[Joy109 recovery]',e);}}
+    function joy109CreditLine(){const key=joy109CycleKey();if(joy109Credit.key!==key)joy109Credit={key,lines:[]};if(joy109Credit.lines.includes(currentLineIndex))return true;const id=ofRandom(16),row={date:ofDay(),classic:CURRENT_CLASSIC_ID,group:urlParams.get('g')||urlParams.get('group')||'',start:START_PARAM||'',source:OFFERING_SOURCE,coins:1};const next={key,lines:[...joy109Credit.lines,currentLineIndex]};try{classicStorage.setItem('JOY109_PENDING',JSON.stringify({id,row,credit:next}));if(COMBIN_TEST_MODE){combinTestCoins+=row.coins;}else localStorage.setItem(OFFERING_JOURNAL_PREFIX+id,JSON.stringify(row));joy109Credit=next;saveCurrentAppState();classicStorage.removeItem('JOY109_PENDING');return true;}catch(e){z107Status('儲存異常，請檢查手機空間','warn');return false;}}
+    function joy109RecoverCredit(){if(COMBIN_TEST_MODE)return;try{const raw=classicStorage.getItem('JOY109_PENDING');if(!raw)return;const p=JSON.parse(raw);const st=JSON.parse(classicStorage.getItem('APP_SAVED_STATE_V971')||'{}');if(!st.joy109Credit||st.joy109Credit.key!==p.credit.key||!p.credit.lines.every(i=>st.joy109Credit.lines.includes(i))){localStorage.setItem(OFFERING_JOURNAL_PREFIX+p.id,JSON.stringify(p.row));st.joy109Credit=p.credit;classicStorage.setItem('APP_SAVED_STATE_V971',JSON.stringify(st));}classicStorage.removeItem('JOY109_PENDING');}catch(e){console.warn('[Joy109 recovery]',e);}}
     // 解鎖後未自行指定範圍時，不沿用定課的單句起終點。
     function z108PrepareRange(){
       if(isIndependentModeUnlocked()&&!isManualSelected&&parsedTextLines.length&&(markA_Index!==0||markB_Index!==parsedTextLines.length-1)){
@@ -5889,8 +5940,105 @@ async function combinDownloadAll(){
  finally{combinOfflineBusy=false;btn.disabled=false;btn.textContent='離線下載';}
 }
 
+
+    // 推廣帳號教材測試：同一個正式頁面，獨立 RAM 進度，原網址參數不變。
+    function combinTestRole(){
+      try{return !CombinAccount.hasConflict() && CombinAccount.profile()?.demo===true;}
+      catch(_){return false;}
+    }
+    function combinOriginalLearnURL(){
+      const u=new URL(location.href);
+      u.searchParams.delete('combinTestClassic');
+      return u;
+    }
+    function combinExitClassicTest(){
+      try{stopMp4RangePlayback();haltGuideRunnerImmediately();releaseMicrophoneResources();}catch(_){}
+      location.replace(combinOriginalLearnURL().href);
+    }
+    function combinAlignClassicTestButton(){
+      const row=document.getElementById('companionActionsRow');
+      const schedule=document.getElementById('btn-card-setting-dynamic');
+      const button=document.getElementById('btn-test-classic');
+      if(!row||!schedule||!button||button.hidden||!schedule.getClientRects().length)return;
+      row.style.setProperty('--test-btn-left',schedule.offsetLeft+'px');
+      row.style.setProperty('--test-btn-width',schedule.offsetWidth+'px');
+    }
+    function combinRefreshClassicTestButton(){
+      const button=document.getElementById('btn-test-classic');
+      button.hidden=COMBIN_TEST_MODE||!combinTestRole();
+      combinAlignClassicTestButton();
+      scheduleCompanionFit();
+    }
+    let combinPickerEpoch=0;
+    function combinCloseClassicPicker(){
+      combinPickerEpoch++;
+      document.getElementById('combin-test-picker').hidden=true;
+    }
+    async function combinChooseClassicTest(){
+      if(COMBIN_TEST_MODE||!combinTestRole())return;
+      requestFullscreenMode();
+      const picker=document.getElementById('combin-test-picker'),list=document.getElementById('combin-test-list'),status=document.getElementById('combin-test-status');
+      picker.hidden=false;list.replaceChildren();status.textContent='正在讀取經典清單…';
+      const epoch=++combinPickerEpoch;
+      try{
+        const found=await CombinClassics.discover();
+        if(epoch!==combinPickerEpoch)return;
+        const ids=found.ids.filter(CombinClassics.valid);
+        if(!ids.length){status.textContent='未取得經典清單，請連線後再試。';return;}
+        status.textContent=found.cached?'使用已快取的經典清單（新教材請連線更新）':'選擇經典，直接進入解鎖後的學習畫面。';
+        const buttons=ids.map(id=>{
+          const b=document.createElement('button');b.type='button';b.textContent=id;
+          b.onclick=()=>{
+            if(!combinTestRole()||epoch!==combinPickerEpoch)return;
+            const u=combinOriginalLearnURL();u.searchParams.set('combinTestClassic',id);
+            location.assign(u.href);
+          };
+          list.append(b);return b;
+        });
+        // 先顯示可選代號，最多四個並行讀取經名，避免大量教材同時下載。
+        let next=0;
+        async function names(){
+          while(epoch===combinPickerEpoch&&next<ids.length){
+            const i=next++;
+            try{const item=await CombinClassics.load(ids[i]);if(epoch===combinPickerEpoch)buttons[i].textContent=item.name+'（'+ids[i]+'）';}
+            catch(_){/* 代號保留，正式播放器會回報教材錯誤。 */}
+          }
+        }
+        await Promise.all(Array.from({length:Math.min(4,ids.length)},names));
+      }catch(e){if(epoch===combinPickerEpoch)status.textContent='無法讀取經典清單，請連線後重試。';}
+    }
+    async function combinStartClassicTest(){
+      try{
+        await CombinAccount.ready();
+        if(!/^[a-zA-Z0-9_-]+$/.test(COMBIN_TEST_ID)||!combinTestRole()){
+          location.replace(combinOriginalLearnURL().href);return;
+        }
+        combinTestAuthorized=true;
+        classicStorage.setItem('INDEPENDENT_UNLOCKED_DATE_V971',getNormalizedDateStr());
+        practicePhase='completed';
+        const exit=document.getElementById('combin-test-exit');
+        exit.hidden=false;
+        exit.textContent='測試 '+CURRENT_CLASSIC_ID+'・結束測試';
+        companionOverlay.style.display='none';
+        companionOverlay.classList.remove('active');
+        hasEnteredReciting=true;
+        showToast('教材測試中・正在載入經文',2500);
+        await loadAllAssetsSmartSync();
+        // 同一正式解鎖介面，先顯示經文；跟讀或自讀由使用者親自按下。
+        of02ClearStageConfirmation();
+        setCoreMode('mode3');
+        renderUI();
+        showToast('教材測試：已解鎖，不保存進度、不匯出供養',3500);
+      }catch(e){
+        console.warn('[教材測試]',e);
+        document.getElementById('combin-test-exit').hidden=false;
+        showToast('教材測試載入失敗：'+String(e.message||e)+'。請結束測試後再試。',10000);
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
       await window.CombinOffline?.ready;
+      if(COMBIN_TEST_MODE){await combinStartClassicTest();return;}
       if (/\bLine\//i.test(navigator.userAgent)) return;
 
       await prefetchSentenceCountOnStartup();
@@ -5919,7 +6067,17 @@ async function combinDownloadAll(){
       companionOverlay.classList.add('active');
 
       handleOrientationCheck();
-      /* COMBIN V02.6 / V02.8.4: account before unified download */ await CombinOfferingUI.gate(mode=>{offeringOverlay.style.display='flex';ofShowProfile(mode);});void window.CombinOffline?.prepareAll(CURRENT_CLASSIC_ID);
+      /* COMBIN V02.6 / V02.8.4: account before unified download */ await CombinOfferingUI.gate(mode=>{offeringOverlay.style.display='flex';ofShowProfile(mode);});
+      combinRefreshClassicTestButton();
+      if(typeof ResizeObserver==='function'){
+        const testObserver=new ResizeObserver(combinAlignClassicTestButton);
+        testObserver.observe(document.getElementById('btn-card-setting-dynamic'));
+        testObserver.observe(document.getElementById('companionActionsRow'));
+      }
+      window.addEventListener('resize',combinAlignClassicTestButton);
+      window.addEventListener('pageshow',combinRefreshClassicTestButton);
+      window.addEventListener('storage',e=>{if(e.key==='combin_shared_account_v1')combinRefreshClassicTestButton();});
+      void window.CombinOffline?.prepareAll(CURRENT_CLASSIC_ID);
     });
   </script>
   <!-- OF05：沿用 OF04，僅改善比對閃爍與自讀聲控靈敏度 -->
