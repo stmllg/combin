@@ -2015,6 +2015,7 @@
     centerCore.addEventListener('scroll', () => {
       if(currentCoreMode==='mode3'&&isGuideActive)joy110PlaceNotice();
       if (isGuideActive && !combinPages) {
+        if(combinTouch&&combinTouch.vertical)combinPausePdfFollow();
         isUserManualScrolling = true;
         if (manualScrollTimer) clearTimeout(manualScrollTimer);
         manualScrollTimer = setTimeout(() => {
@@ -3001,7 +3002,8 @@
       return combinRenderPage(pageIndex).then(commit).catch(e=>{console.error(e);showToast('人工分頁顯示失敗：'+e.message,5000);});
     }
     // PDF 手動瀏覽：只暫停畫面自動定位，不停止自讀或錄音、不改變目前辨識句。
-    const COMBIN_PDF_BROWSE_IDLE_MS=3000;
+    const COMBIN_PDF_BROWSE_IDLE_MS=8000;
+    const COMBIN_PDF_SWIPE_PX=18;
     let combinWheelAt=0,combinTouch=null,combinPdfBrowseUntil=0,combinPdfBrowseTimer=null;
     function combinClearPdfBrowseHold(){
       clearTimeout(combinPdfBrowseTimer);combinPdfBrowseTimer=null;combinPdfBrowseUntil=0;combinTouch=null;
@@ -3046,22 +3048,31 @@
     centerCore.addEventListener('touchstart',e=>{
       if(e.touches.length!==1||!['mode3','mode4'].includes(currentCoreMode)){combinTouch=null;return;}
       const t=e.touches[0];
-      combinTouch={id:t.identifier,x:t.clientX,y:t.clientY,mode:currentCoreMode,epoch:combinPageEpoch,vertical:false};
+      combinTouch={id:t.identifier,x:t.clientX,y:t.clientY,mode:currentCoreMode,epoch:combinPageEpoch,vertical:false,flipped:false};
     },{passive:true});
     centerCore.addEventListener('touchmove',e=>{
       if(!combinTouch||e.touches.length!==1||combinTouch.mode!==currentCoreMode||combinTouch.epoch!==combinPageEpoch){combinTouch=null;return;}
       const t=e.touches[0];if(t.identifier!==combinTouch.id)return;
       const dx=t.clientX-combinTouch.x,dy=t.clientY-combinTouch.y;
-      if(Math.abs(dy)>=12&&Math.abs(dy)>Math.abs(dx)*1.2)combinTouch.vertical=true;
+      if(Math.abs(dy)>=8&&Math.abs(dy)>Math.abs(dx)*1.1){
+        combinTouch.vertical=true;
+        combinPausePdfFollow();
+      }
+      // 固定分頁：滑動達門檻即翻頁，不必等待手指離開；每次手勢只翻一頁。
+      if(combinPages&&combinTouch.vertical&&!combinTouch.flipped&&
+         Math.abs(dy)>=COMBIN_PDF_SWIPE_PX&&Math.abs(dy)>Math.abs(dx)*1.1){
+        combinTouch.flipped=true;
+        combinBrowsePage(dy<0?1:-1);
+      }
     },{passive:true});
     centerCore.addEventListener('touchend',e=>{
       const g=combinTouch;combinTouch=null;
       if(!g||g.mode!==currentCoreMode||g.epoch!==combinPageEpoch)return;
       const t=Array.from(e.changedTouches).find(t=>t.identifier===g.id);if(!t)return;
       const dx=t.clientX-g.x,dy=t.clientY-g.y;
-      if(Math.abs(dy)>=24&&Math.abs(dy)>Math.abs(dx)*1.2){
+      if(!g.flipped&&Math.abs(dy)>=COMBIN_PDF_SWIPE_PX&&Math.abs(dy)>Math.abs(dx)*1.1){
         if(!combinPages||!combinBrowsePage(dy<0?1:-1))combinPausePdfFollow();
-      }else if(g.vertical)combinPausePdfFollow();
+      }else if(g.vertical||g.flipped)combinPausePdfFollow();
     },{passive:true});
     centerCore.addEventListener('touchcancel',()=>{
       const g=combinTouch;combinTouch=null;
