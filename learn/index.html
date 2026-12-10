@@ -846,6 +846,29 @@
     #center-core.combin-fixed-pages {overflow:hidden;scroll-behavior:auto;touch-action:none;}
     #center-core.combin-fixed-pages #pdf-container-wrap {height:100%;flex:1;align-items:center;overflow:hidden;background:transparent;}
     #center-core.combin-fixed-pages #pdf-canvas {width:var(--combin-page-width,100%) !important;height:var(--combin-page-height,auto) !important;flex:none;}
+    /* PDF 連續瀏覽：僅自讀／比對的人工分頁；跟讀仍沿用影片。 */
+    #center-core.combin-fixed-pages.combin-continuous-pdf {
+      overflow-y:auto;overflow-x:hidden;touch-action:pan-y;
+      scroll-behavior:auto;overscroll-behavior-y:contain;overflow-anchor:none;
+      -webkit-overflow-scrolling:touch;
+    }
+    #center-core.combin-continuous-pdf #pdf-container-wrap {
+      height:var(--combin-scroll-height,100%);flex:0 0 auto;
+      width:100%;display:flex;overflow:visible;align-items:flex-start;
+    }
+    #center-core.combin-continuous-pdf #pdf-canvas {
+      position:absolute;z-index:2;margin:0;left:var(--combin-scroll-left,0px);
+      top:var(--combin-scroll-active-top,0px);touch-action:pan-y;
+    }
+    .combin-scroll-preview {
+      position:absolute;left:var(--combin-scroll-left,0px);
+      width:var(--combin-page-width);height:var(--combin-page-height);
+      display:flex;align-items:center;justify-content:center;
+      overflow:hidden;touch-action:pan-y;
+      color:#777;font-size:14px;background:rgba(255,255,255,.15);
+    }
+    .combin-scroll-preview canvas {width:100%;height:100%;display:block;touch-action:pan-y;}
+    .combin-scroll-preview-mark {position:absolute;height:6px;border-radius:3px;pointer-events:none;}
     #video-container-wrap {
       position: absolute;
       top: 0;
@@ -2015,7 +2038,6 @@
     centerCore.addEventListener('scroll', () => {
       if(currentCoreMode==='mode3'&&isGuideActive)joy110PlaceNotice();
       if (isGuideActive && !combinPages) {
-        if(combinTouch&&combinTouch.vertical)combinPausePdfFollow();
         isUserManualScrolling = true;
         if (manualScrollTimer) clearTimeout(manualScrollTimer);
         manualScrollTimer = setTimeout(() => {
@@ -2912,6 +2934,140 @@
     let combinShown = -1, combinWanted = -1, combinPageEpoch = 0;
     let combinPageCache = new Map(), combinPageJobs = new Map();
     let combinPageTail = Promise.resolve();
+    let combinScrollLayout=null, combinScrollSlots=new Map(), combinScrollRaf=0;
+    let combinScrollBusy=false, combinScrollGeneration=0, combinScrollAutoTop=null;
+    const COMBIN_SCROLL_GAP=8;
+    function combinContinuousActive(){
+      return !!(combinPages&&combinScrollLayout&&centerCore.classList.contains('combin-continuous-pdf')&&['mode3','mode4'].includes(currentCoreMode));
+    }
+    function combinDisposePreview(i){
+      const slot=combinScrollSlots.get(i);if(!slot)return;
+      if(slot.canvas){slot.canvas.width=0;slot.canvas.height=0;}
+      slot.el.remove();combinScrollSlots.delete(i);
+    }
+    function combinEndContinuous(){
+      combinScrollGeneration++;combinScrollLayout=null;combinScrollAutoTop=null;
+      if(combinScrollRaf)cancelAnimationFrame(combinScrollRaf);
+      combinScrollRaf=0;
+      for(const i of combinScrollSlots.keys())combinDisposePreview(i);
+      centerCore.classList.remove('combin-continuous-pdf');
+      centerCore.style.removeProperty('--combin-scroll-height');
+      centerCore.style.removeProperty('--combin-scroll-left');
+      centerCore.style.removeProperty('--combin-scroll-active-top');
+    }
+    function combinScrollPageTop(i){return i*combinScrollLayout.stride+combinScrollLayout.inset;}
+    function combinScrollToPage(i){
+      if(!combinContinuousActive()||i<0||i>=combinPages.pages.length)return;
+      const target=Math.min(i*combinScrollLayout.stride,Math.max(0,centerCore.scrollHeight-centerCore.clientHeight));
+      if(Math.abs(centerCore.scrollTop-target)>.5){
+        combinScrollAutoTop=target;centerCore.scrollTop=target;
+        combinScrollAutoTop=centerCore.scrollTop;
+      }
+      combinSchedulePreview();
+    }
+    function combinFitContinuous(w,h,cw,ch){
+      const old=combinScrollLayout, fresh=!old, stride=h+COMBIN_SCROLL_GAP;
+      const changed=fresh||old.w!==w||old.h!==h||old.cw!==cw||old.ch!==ch;
+      if(changed){
+        const oldPosition=old?centerCore.scrollTop/old.stride:Math.max(0,combinShown>=0?combinShown:combinWanted);
+        combinScrollLayout={w,h,cw,ch,stride,inset:(h-ch)/2};
+        centerCore.classList.add('combin-continuous-pdf');
+        centerCore.style.setProperty('--combin-scroll-height',(combinPages.pages.length*stride-COMBIN_SCROLL_GAP)+'px');
+        centerCore.style.setProperty('--combin-scroll-left',(w-cw)/2+'px');
+        for(const [i,slot] of combinScrollSlots)slot.el.style.top=combinScrollPageTop(i)+'px';
+        const target=Math.max(0,oldPosition*stride);
+        combinScrollAutoTop=target;centerCore.scrollTop=target;combinScrollAutoTop=centerCore.scrollTop;
+      }
+      const i=Math.max(0,combinShown>=0?combinShown:combinWanted);
+      const top=combinScrollPageTop(i);
+      centerCore.style.setProperty('--combin-scroll-active-top',top+'px');
+      guideStage.style.left=(w-cw)/2+'px';guideStage.style.top=top+'px';
+      combinSchedulePreview();
+    }
+    function combinPreviewRange(){
+      const l=combinScrollLayout,n=combinPages.pages.length;
+      const first=Math.max(0,Math.min(n-1,Math.floor(centerCore.scrollTop/l.stride)));
+      const last=Math.max(first,Math.min(n-1,Math.floor((centerCore.scrollTop+centerCore.clientHeight)/l.stride)));
+      const result=[];
+      for(let i=first;i<=last;i++)result.push(i);
+      for(let d=1;d<=1;d++){if(first-d>=0)result.push(first-d);if(last+d<n)result.push(last+d);}
+      return result;
+    }
+    function combinPreviewSlot(i){
+      if(combinScrollSlots.has(i))return combinScrollSlots.get(i);
+      const el=document.createElement('div');el.className='combin-scroll-preview';
+      el.style.top=combinScrollPageTop(i)+'px';el.textContent='第 '+(i+1)+' 頁 · 載入中';
+      const slot={el,canvas:null,failed:false,marks:[]};
+      for(const color of ['#0284C7','#EA580C']){
+        const m=document.createElement('span');m.className='combin-scroll-preview-mark';
+        m.style.backgroundColor=color;m.style.display='none';slot.marks.push(m);
+      }
+      pdfContainerWrap.appendChild(el);combinScrollSlots.set(i,slot);return slot;
+    }
+    function combinPreviewMarks(){
+      if(!combinContinuousActive())return;
+      for(const [i,slot] of combinScrollSlots){
+        if(!slot.canvas)continue;
+        [markA_Index,markB_Index].forEach((idx,k)=>{
+          const line=parsedTextLines[idx],m=slot.marks[k];
+          if(i===combinShown||!line||line.pageIndex!==i){m.style.display='none';return;}
+          m.style.left=(line.x0/1920*100)+'%';m.style.width=((line.x1-line.x0)/1920*100)+'%';
+          m.style.top=(line.underLineY/1080*100)+'%';m.style.display='block';
+        });
+      }
+    }
+    function combinSchedulePreview(){
+      if(!combinContinuousActive()||combinScrollRaf)return;
+      combinScrollRaf=requestAnimationFrame(()=>{
+        combinScrollRaf=0;if(!combinContinuousActive())return;
+        const range=combinPreviewRange(),keep=new Set(range);
+        for(const i of combinScrollSlots.keys())if(!keep.has(i))combinDisposePreview(i);
+        for(const i of range)if(i!==combinShown||combinScrollSlots.has(i))combinPreviewSlot(i);
+        combinPreviewMarks();
+        if(!combinScrollBusy)void combinPaintNextPreview(range);
+      });
+    }
+    async function combinPaintNextPreview(range){
+      if(!combinContinuousActive()||combinScrollBusy)return;
+      const i=range.find(k=>k!==combinShown&&combinScrollSlots.has(k)&&!combinScrollSlots.get(k).canvas&&!combinScrollSlots.get(k).failed);
+      if(i===undefined)return;
+      const slot=combinScrollSlots.get(i),generation=combinScrollGeneration,epoch=combinPageEpoch;
+      combinScrollBusy=true;
+      try{
+        const src=await combinRenderPage(i);
+        if(!src||generation!==combinScrollGeneration||epoch!==combinPageEpoch||!combinContinuousActive()||combinScrollSlots.get(i)!==slot||!combinPreviewRange().includes(i))return;
+        const c=document.createElement('canvas');
+        const width=Math.min(1920,Math.max(640,Math.ceil(combinScrollLayout.cw*(window.devicePixelRatio||1))));
+        c.width=width;c.height=Math.round(width*1080/1920);
+        c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+        slot.canvas=c;slot.el.replaceChildren(c,...slot.marks);combinPreviewMarks();
+      }catch(e){
+        if(generation===combinScrollGeneration&&combinScrollSlots.get(i)===slot){
+          slot.failed=true;slot.el.textContent='第 '+(i+1)+' 頁 · 載入失敗';
+        }
+        console.warn('[PDF連續瀏覽]',e);
+      }finally{
+        combinScrollBusy=false;combinSchedulePreview();
+      }
+    }
+    function combinPreviewHit(clientX,clientY){
+      if(!combinContinuousActive())return null;
+      const host=pdfContainerWrap.getBoundingClientRect(),l=combinScrollLayout;
+      const i=Math.floor((clientY-host.top)/l.stride);
+      if(i<0||i>=combinPages.pages.length)return null;
+      const top=host.top+combinScrollPageTop(i),left=host.left+(l.w-l.cw)/2;
+      if(clientX<left||clientX>left+l.cw||clientY<top||clientY>top+l.ch)return null;
+      if(i!==combinShown&&!combinScrollSlots.get(i)?.canvas)return null;
+      return {page:i,rect:{left,top,width:l.cw,height:l.ch}};
+    }
+    centerCore.addEventListener('scroll',()=>{
+      if(!combinContinuousActive())return;
+      const auto=combinScrollAutoTop!==null&&Math.abs(centerCore.scrollTop-combinScrollAutoTop)<1;
+      combinScrollAutoTop=null;
+      if(!auto)combinPausePdfFollow();
+      combinSchedulePreview();
+    },{passive:true});
+
     function combinReadPages(meta, rows) {
       const m = meta.video_pages;
       if (m == null) return null; // legacy v2 retains the previous display
@@ -2954,10 +3110,15 @@
       const f=Math.min(w/1920,h/1080),cw=1920*f,ch=1080*f;
       centerCore.style.setProperty('--combin-page-width',cw+'px');centerCore.style.setProperty('--combin-page-height',ch+'px');
       guideStage.style.width=cw+'px';guideStage.style.height=ch+'px';
+      if(['mode3','mode4'].includes(currentCoreMode)){
+        combinFitContinuous(w,h,cw,ch);return;
+      }
+      if(combinScrollLayout)combinEndContinuous();
       guideStage.style.left=(w-cw)/2+'px';guideStage.style.top=(h-ch)/2+'px';
     }
     function combinResetPages(){
       combinClearPdfBrowseHold();
+      combinEndContinuous();
       combinPageEpoch++;combinPages=null;combinPageSource=null;combinPageBuffer=null;combinShown=-1;combinWanted=-1;combinPageCache=new Map();combinPageJobs=new Map();
       centerCore.classList.remove('combin-fixed-pages');centerCore.style.backgroundColor='';
       guideStage.style.width='';guideStage.style.left='';guideStage.style.top='';guideStage.style.height='';
@@ -2994,7 +3155,7 @@
         if(!canvas||epoch!==combinPageEpoch||combinWanted!==pageIndex)return;
         if(combinShown!==pageIndex||!pdfCanvas.width){pdfCanvas.width=1920;pdfCanvas.height=1080;pdfCanvas.getContext('2d').drawImage(canvas,0,0);combinShown=pageIndex;}
         combinFitPage();updateVisualDisplay();
-        if(pageIndex+1<combinPages.pages.length)void combinRenderPage(pageIndex+1).catch(console.warn);
+        if(!combinContinuousActive()&&pageIndex+1<combinPages.pages.length)void combinRenderPage(pageIndex+1).catch(console.warn);
       };
       if(combinShown===pageIndex){combinFitPage();updateVisualDisplay();return Promise.resolve();}
       if(combinPageCache.has(pageIndex)){commit(combinPageCache.get(pageIndex));return Promise.resolve();}
@@ -3003,7 +3164,6 @@
     }
     // PDF 手動瀏覽：只暫停畫面自動定位，不停止自讀或錄音、不改變目前辨識句。
     const COMBIN_PDF_BROWSE_IDLE_MS=8000;
-    const COMBIN_PDF_SWIPE_PX=18;
     let combinWheelAt=0,combinTouch=null,combinPdfBrowseUntil=0,combinPdfBrowseTimer=null;
     function combinClearPdfBrowseHold(){
       clearTimeout(combinPdfBrowseTimer);combinPdfBrowseTimer=null;combinPdfBrowseUntil=0;combinTouch=null;
@@ -3024,7 +3184,7 @@
         // 固定分頁：停止手動瀏覽後，回到正在辨識的句子所在頁。
         if(combinPages){
           const line=parsedTextLines[currentLineIndex];
-          if(line&&line.pageIndex!==combinWanted)scrollToAlignTop(currentLineIndex);
+          if(line&&(combinContinuousActive()||line.pageIndex!==combinWanted))scrollToAlignTop(currentLineIndex);
         }
       },COMBIN_PDF_BROWSE_IDLE_MS);
     }
@@ -3036,6 +3196,10 @@
     }
     centerCore.addEventListener('wheel',e=>{
       if(!['mode3','mode4'].includes(currentCoreMode))return;
+      if(combinContinuousActive()){
+        if(Math.abs(e.deltaY)>0&&Math.abs(e.deltaY)>Math.abs(e.deltaX))combinPausePdfFollow();
+        return;
+      }
       if(!combinPages){
         if(Math.abs(e.deltaY)>0&&Math.abs(e.deltaY)>Math.abs(e.deltaX))combinPausePdfFollow();
         return;
@@ -3048,21 +3212,15 @@
     centerCore.addEventListener('touchstart',e=>{
       if(e.touches.length!==1||!['mode3','mode4'].includes(currentCoreMode)){combinTouch=null;return;}
       const t=e.touches[0];
-      combinTouch={id:t.identifier,x:t.clientX,y:t.clientY,mode:currentCoreMode,epoch:combinPageEpoch,vertical:false,flipped:false};
+      combinTouch={id:t.identifier,x:t.clientX,y:t.clientY,mode:currentCoreMode,epoch:combinPageEpoch,vertical:false};
     },{passive:true});
     centerCore.addEventListener('touchmove',e=>{
       if(!combinTouch||e.touches.length!==1||combinTouch.mode!==currentCoreMode||combinTouch.epoch!==combinPageEpoch){combinTouch=null;return;}
       const t=e.touches[0];if(t.identifier!==combinTouch.id)return;
       const dx=t.clientX-combinTouch.x,dy=t.clientY-combinTouch.y;
-      if(Math.abs(dy)>=8&&Math.abs(dy)>Math.abs(dx)*1.1){
+      if(Math.abs(dy)>=12&&Math.abs(dy)>Math.abs(dx)*1.2){
         combinTouch.vertical=true;
-        combinPausePdfFollow();
-      }
-      // 固定分頁：滑動達門檻即翻頁，不必等待手指離開；每次手勢只翻一頁。
-      if(combinPages&&combinTouch.vertical&&!combinTouch.flipped&&
-         Math.abs(dy)>=COMBIN_PDF_SWIPE_PX&&Math.abs(dy)>Math.abs(dx)*1.1){
-        combinTouch.flipped=true;
-        combinBrowsePage(dy<0?1:-1);
+        if(combinContinuousActive())combinPausePdfFollow();
       }
     },{passive:true});
     centerCore.addEventListener('touchend',e=>{
@@ -3070,9 +3228,9 @@
       if(!g||g.mode!==currentCoreMode||g.epoch!==combinPageEpoch)return;
       const t=Array.from(e.changedTouches).find(t=>t.identifier===g.id);if(!t)return;
       const dx=t.clientX-g.x,dy=t.clientY-g.y;
-      if(!g.flipped&&Math.abs(dy)>=COMBIN_PDF_SWIPE_PX&&Math.abs(dy)>Math.abs(dx)*1.1){
-        if(!combinPages||!combinBrowsePage(dy<0?1:-1))combinPausePdfFollow();
-      }else if(g.vertical||g.flipped)combinPausePdfFollow();
+      if(Math.abs(dy)>=24&&Math.abs(dy)>Math.abs(dx)*1.2){
+        if(combinContinuousActive()||!combinPages||!combinBrowsePage(dy<0?1:-1))combinPausePdfFollow();
+      }else if(g.vertical)combinPausePdfFollow();
     },{passive:true});
     centerCore.addEventListener('touchcancel',()=>{
       const g=combinTouch;combinTouch=null;
@@ -3129,6 +3287,7 @@
             centerCore.classList.add('combin-fixed-pages');centerCore.style.backgroundColor='rgb('+combinPages.manifest.background_rgb.join(',')+')';
             const idx=Math.max(0,Math.min(parsedTextLines.length-1,currentCoreMode==='mode3'&&isGuideActive?currentLineIndex:Math.max(0,markA_Index)));
             await combinShowPage(parsedTextLines[idx].pageIndex);
+            if(combinContinuousActive()&&!combinPdfFollowPaused())combinScrollToPage(parsedTextLines[idx].pageIndex);
             if(combinShown<0)throw new Error('人工分頁首頁渲染失敗');return;
           }
 
@@ -3358,6 +3517,7 @@
       if (recordAudioElement) recordAudioElement.pause();
 
       currentCoreMode = mode;
+      if(!['mode3','mode4'].includes(mode))combinEndContinuous();
       standaloneOverlay.style.display = 'none';
 
       if (mode === 'mode2') {
@@ -4078,7 +4238,8 @@
       setTimeout(() => {
         const canvasEl = document.getElementById('pdf-canvas');
         if (canvasEl) {
-          canvasEl.addEventListener('click', (e) => {
+          pdfContainerWrap.addEventListener('click', (e) => {
+            if(!combinContinuousActive()&&e.target!==canvasEl)return;
             if (currentCoreMode !== 'mode3' && currentCoreMode !== 'mode4') return;
             if (!isSelectingMarkA && !isSelectingMarkB) return;
 
@@ -4090,6 +4251,11 @@
               return;
             }
 
+            if(combinContinuousActive()){
+              combinPausePdfFollow();
+              const selected=parsedTextLines[targetIdx];
+              if(selected&&selected.pageIndex!==combinShown)void combinShowPage(selected.pageIndex);
+            }
             if (isSelectingMarkA) {
               isManualSelected = true;
               markA_Index = targetIdx;
@@ -4789,18 +4955,21 @@
         guideLine.style.display = 'none';
         redDot.style.display = 'none';
       }
+      combinPreviewMarks();
     }
 
     function getLineIndexAtClientPoint(clientX, clientY) {
       if (!parsedTextLines.length) return -1;
-      const rect = pdfCanvas.getBoundingClientRect();
-      const scaleX = rect.width / pdfCanvas.width;
-      const scaleY = rect.height / pdfCanvas.height;
+      const continuous=combinContinuousActive(),hit=continuous?combinPreviewHit(clientX,clientY):null;
+      if(continuous&&!hit)return -1;
+      const rect = hit?hit.rect:pdfCanvas.getBoundingClientRect();
+      const scaleX = rect.width / (hit?1920:pdfCanvas.width);
+      const scaleY = rect.height / (hit?1080:pdfCanvas.height);
       const x = (clientX - rect.left) / scaleX;
       const y = (clientY - rect.top) / scaleY;
       let nearest = -1, minD2 = Infinity;
       parsedTextLines.forEach((line, i) => {
-        if(combinPages&&(line.pageIndex!==combinShown||combinWanted!==combinShown))return;
+        if(combinPages&&(hit?line.pageIndex!==hit.page:(line.pageIndex!==combinShown||combinWanted!==combinShown)))return;
         line.charItems.forEach(g => {
           const dx = Math.max(g.x0-x, 0, x-g.x1);
           const dy = Math.max(g.topY-y, 0, y-g.bottomY);
@@ -5655,6 +5824,14 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     function z107RestartCycle(){isGuideActive=true;startGuideRunner();updateModeButtonsStyle();}
 
     function scrollToAlignTop(idx) {
+      if(combinContinuousActive()){
+        const line=parsedTextLines[idx];if(!line)return;
+        if(combinPdfFollowPaused()){
+          if(currentCoreMode==='mode3'&&isGuideActive&&line.pageIndex!==combinWanted)void combinShowPage(line.pageIndex);
+          return;
+        }
+        combinScrollToPage(line.pageIndex);void combinShowPage(line.pageIndex);return;
+      }
       if(combinPdfFollowPaused())return;
       if(combinPages){const line=parsedTextLines[idx];if(line)void combinShowPage(line.pageIndex);return;}
       if (isUserManualScrolling) return; 
