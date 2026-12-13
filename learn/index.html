@@ -5684,8 +5684,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       const cap=z109MaxProgress(), finishing=z113Pending===joy109Epoch;
       if(z109DotPos>=cap-.0001){z109DotPos=cap;z107DrawLine();z109StopAnim();
         if(finishing)z113AfterFinish();
-        else if(false&&z110Started&&greenVoiceMs>=Math.max(100,cap*100)&&ts-z110LastVoice>=z113TailMs){z117LastPass=performance.now();z113FinishLine();}
-        else if(false&&z110Started&&greenVoiceMs>=Math.max(100,cap*100)){z109StartAnim();}
+        else z113FinishLine();
         return;}
       const speaking=z110Started&&ts-z110LastVoice<z115Hold;
       // Model count is a soft speed correction, never a destination or an onset counter.
@@ -5797,14 +5796,6 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
         if(ok){z107Reset();z107StartTimer();}else z107Status((practicePhase==='completed'&&isIndependentModeUnlocked()?'收音未啟動，請檢查麥克風':'收音未啟動，請檢查麥克風'),'warn');
         z108Debug(true);
       }finally{z107Starting=false;}
-    }
-    function z107Manual(dir){
-      if(practicePhase!=='completed'||!isIndependentModeUnlocked())return;
-      if(currentCoreMode!=='mode3'||of02AwaitingStageConfirmation||isSelectingMarkA||isSelectingMarkB||!parsedTextLines.length)return;
-      z108PrepareRange();
-      if(!isGuideActive){isGuideActive=true;const [a,b]=z107Bounds();currentLineIndex=Math.max(a,Math.min(b,currentLineIndex));startGuideRunner();updateModeButtonsStyle();}
-      z107Move(dir,true);
-      if(!z108MicReady())void z108RecoverMic();
     }
     function haltGuideRunnerImmediately() {
       combinClearPdfBrowseHold();
