@@ -3999,9 +3999,9 @@
         
         const width=box.clientWidth-parseFloat(bs.paddingLeft)-parseFloat(bs.paddingRight)-2;
         const blocks=[title,body,...(!long&&visibleFoot?[foot]:[])];
-        for(let size=34;size>=6;size--){
+        for(let size=36;size>=6;size--){
           const family=size>=28?'"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif", serif':'"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-          title.style.fontSize=(size+(long?2:4))+'px';title.style.fontFamily=family;
+          title.style.fontSize='38px';title.style.fontFamily=family;
           body.style.fontSize=size+'px';body.style.fontFamily=family;
           if(!long){foot.style.fontSize=Math.min(12,size)+'px';foot.style.fontFamily='"Microsoft JhengHei", "Noto Sans TC", sans-serif';}
           else {foot.style.fontFamily=family; if(visibleFoot)box.style.paddingBottom=Math.max(8,foot.offsetHeight+12)+'px';}
