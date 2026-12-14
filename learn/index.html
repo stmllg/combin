@@ -5624,6 +5624,23 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     // V01.12: visual-only onset tracking and continuous centre-to-centre glide.
 
     const z113TailMs=150; let z113DictOK=null,z113Pending=-1;
+    let z113Cooling=false,z113CoolingTimer=null;
+    function z113PauseSwitch(wait=false,message=''){
+      z113Cooling=true;
+      z109StopAnim();
+      z110ResetDot();
+      z107State={};
+      joy109Count=0;
+      joy109Disconnect();
+      if(z113CoolingTimer)clearTimeout(z113CoolingTimer);
+      z113CoolingTimer=setTimeout(()=>{
+        z113CoolingTimer=null;
+        z113Cooling=false;
+        if(!isGuideActive||currentCoreMode!=='mode3'||of02AwaitingStageConfirmation||document.hidden)return;
+        z107Reset(wait,message);
+        if(z108MicReady())void joy109Connect();
+      },150);
+    }
     function z113ShowSetting(){const ob=document.getElementById('z117-observe');if(ob)ob.hidden=currentCoreMode!=='mode3'||!isGuideActive;}
     // V01.15: a single continuous velocity integrator; glyphs are not stop points.
     function z113FinishLine(){
@@ -5716,7 +5733,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       z112Period=carryPeriod;z115Onsets=0;
       z109StopAnim();z109DotPos=0;
     }
-    function z110Active(){return isGuideActive&&currentCoreMode==='mode3'&&!of02AwaitingStageConfirmation&&!document.hidden&&!!joy109Node&&z108MicReady();}
+    function z110Active(){return isGuideActive&&currentCoreMode==='mode3'&&!z113Cooling&&!of02AwaitingStageConfirmation&&!document.hidden&&!!joy109Node&&z108MicReady();}
     function z110CatchUp(now){}
     function z110AudioDot(rms,now){
       if(!z110Active()||z113Pending===joy109Epoch)return;
@@ -5782,7 +5799,9 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
         }else{handleCycleCompletion();return;}
       }else currentLineIndex=Math.max(a,Math.min(b,currentLineIndex+dir));
       currentCharIndexFloat=0;isUserManualScrolling=false;
-      z117Continuing=!manual&&dir>0&&currentLineIndex>a;z107Reset(wait);if(!z108MicReady())z107Status((practicePhase==='completed'&&isIndependentModeUnlocked()?'收音未啟動，請檢查麥克風':'收音未啟動，請檢查麥克風'),'warn');
+      z117Continuing=!manual&&dir>0&&currentLineIndex>a;
+      z113PauseSwitch(wait);
+      if(!z108MicReady())z107Status((practicePhase==='completed'&&isIndependentModeUnlocked()?'收音未啟動，請檢查麥克風':'收音未啟動，請檢查麥克風'),'warn');
       if(manual)combinClearPdfBrowseHold();
       z107DrawLine();scrollToAlignTop(currentLineIndex);updateModeButtonsStyle();saveCurrentAppState();
     }
@@ -5800,6 +5819,8 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     function haltGuideRunnerImmediately() {
       combinClearPdfBrowseHold();
       isGuideActive=false; z107Generation++;
+      z113Cooling=false;
+      if(z113CoolingTimer){clearTimeout(z113CoolingTimer);z113CoolingTimer=null;}
       joy109Disconnect();z113Pending=-1;z109StopAnim();z113ShowSetting();
       z107State=null;z107LastVoice=false;z107Status('');
       if(guideAnimId){cancelAnimationFrame(guideAnimId);guideAnimId=null;}
