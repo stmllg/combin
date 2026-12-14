@@ -3951,7 +3951,9 @@ layout();
       if(!stage||!stage.clientWidth||!stage.clientHeight)return;
       const share=stage.classList.contains('share-output');
       const actions=document.getElementById('companionActionsRow');
-      const actionH=(!share&&actions&&actions.getClientRects().length)?actions.offsetHeight:0;
+      const testButton=document.getElementById('btn-test-classic');
+      const testHeight=(!share&&testButton&&!testButton.hidden&&testButton.getClientRects().length)?testButton.offsetHeight+4:0;
+      const actionH=(!share&&actions&&actions.getClientRects().length)?actions.offsetHeight+testHeight:0;
       for(const long of [true,false]){
         const box=document.getElementById(long?'textContainerLongCard':'textContainer');
         if(!box||!box.getClientRects().length||getComputedStyle(box).display==='none')continue;
@@ -3968,9 +3970,9 @@ layout();
         
         const width=box.clientWidth-parseFloat(bs.paddingLeft)-parseFloat(bs.paddingRight)-2;
         const blocks=[title,body,...(!long&&visibleFoot?[foot]:[])];
-        for(let size=34;size>=6;size--){
+        for(let size=36;size>=6;size--){
           const family=size>=28?'"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif", serif':'"Microsoft JhengHei", "Noto Sans TC", sans-serif';
-          title.style.fontSize=(size+(long?2:4))+'px';title.style.fontFamily=family;
+          title.style.fontSize='38px';title.style.fontFamily=family;
           body.style.fontSize=size+'px';body.style.fontFamily=family;
           if(!long){foot.style.fontSize=Math.min(12,size)+'px';foot.style.fontFamily='"Microsoft JhengHei", "Noto Sans TC", sans-serif';}
           else {foot.style.fontFamily=family; if(visibleFoot)box.style.paddingBottom=Math.max(8,foot.offsetHeight+12)+'px';}
