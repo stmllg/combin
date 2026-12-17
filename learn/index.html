@@ -1149,6 +1149,13 @@
 .of-result-grid{grid-template-columns:repeat(3,minmax(0,1fr));min-height:210px}.of-stat-panel,.of-stat-panel.ranks{background:#fffdf6;border-color:#cdbd98;color:#244b39}.of-stat-panel:not(.of-scoped-rank){grid-template-rows:auto auto auto minmax(0,1fr)}.of-panel-title,.of-scoped-rank .of-panel-title,.of-person-title{color:#244b39;font-size:clamp(12px,2.6vw,4.6dvh);white-space:normal;margin:0;border-color:#d3c5a3}.of-stat-pair{gap:1px}.of-stat-pair span{font-size:clamp(12px,3.4dvh,21px)}.of-stat-pair b{font-size:clamp(19px,6dvh,36px);color:#805d28;white-space:normal;overflow-wrap:anywhere;line-height:1.05}
 #today-rank-list,#total-rank-list{display:grid!important;grid-template-rows:repeat(5,minmax(0,1fr))!important;min-height:0;gap:0}.of-rank-item{display:flex;flex-direction:row;justify-content:space-between;gap:3px;border-color:#e1d8c3;padding:2px 0}.of-scoped-rank .of-rank-name,.of-scoped-rank.of-group-ranks .of-rank-name{font-size:clamp(12px,3.8dvh,24px);color:#244b39;flex:1;min-width:0;text-align:left;width:auto}.of-scoped-rank .of-rank-count,.of-scoped-rank.of-group-ranks .of-rank-count{font-size:clamp(12px,3.8dvh,24px);color:#805d28;letter-spacing:0;flex-shrink:0}.of-result-footer{display:flex;justify-content:center;flex-wrap:wrap;background:transparent;gap:3px;white-space:normal}.of-result-status{font-size:clamp(10px,2.6dvh,15px);white-space:normal;overflow:visible}.of-result-simple{min-height:180px}#of-simple-message{white-space:pre-line;color:#244b39}#of-simple-sub{color:#244b39}#of-simple-value{color:#805d28;font-size:clamp(24px,8dvh,50px)}
 #leaderboard-modal-overlay.account-lookup-result .of-result-header{--header-size:16px!important}#leaderboard-modal-overlay.account-lookup-result .of-result-footer{display:none!important}
+#leaderboard-modal-overlay.account-lookup-result .c84-head{min-height:clamp(48px,9dvh,72px)!important}
+#leaderboard-modal-overlay.account-lookup-result .c84-head>*{font-size:clamp(22px,4.2dvh,38px)!important;line-height:1.08!important}
+#leaderboard-modal-overlay.account-lookup-result .c84-head .v316-today,#leaderboard-modal-overlay.account-lookup-result .c84-head .of-unit{font-size:clamp(20px,3.8dvh,34px)!important}
+#leaderboard-modal-overlay.account-lookup-result .c84-head{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto!important;gap:clamp(8px,2vw,24px)!important}
+#leaderboard-modal-overlay.account-lookup-result .c84-head .of-title{text-align:left!important;overflow:visible!important;text-overflow:clip!important}
+#leaderboard-modal-overlay.account-lookup-result .c84-head .v316-today{display:block!important;min-width:0!important;text-align:left!important;overflow:visible!important;text-overflow:clip!important;white-space:nowrap!important}
+#leaderboard-modal-overlay.account-lookup-result .c84-head .of-unit{display:none!important}
 @media(orientation:portrait){.of-result-grid{grid-template-columns:1fr;min-height:auto;flex:none}.of-stat-panel{min-height:200px}.of-result-header{white-space:normal;flex-wrap:wrap}.of-result-header .of-id,.of-result-header .of-unit{white-space:normal}}
 </style>
 <style id="mobile-v21">
@@ -5513,7 +5520,12 @@ function combinResetAccountRankingLabels(){
   ofEl('of-stat-session').hidden=false;
 }
 function combinShowAccountRanking(data,scope){
-  const ranking=scope.ranking;
+  const ranking={
+    ...scope.ranking,
+    classicName:scope.ranking?.classicName||scope.classicName||scope.classic||'',
+    teamName:scope.teamName||scope.ranking?.teamName||'',
+    groupName:scope.groupName||scope.group||scope.ranking?.groupName||''
+  };
   if(!data.profile||!data.personal||!ranking)throw Error('唯讀排行榜資料不完整');
   ofShowResult('success',{creditedCoins:0,profile:data.profile,personal:scope.personal||data.personal,ranking,readOnly:true});
   const heading=ofEl('of-success-header').querySelector('.of-id');
