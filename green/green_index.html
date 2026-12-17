@@ -5417,7 +5417,9 @@ async function ofConfirmLocked() {
   if(offeringBusy)return;
   ofSetBusy(true);ofSetText('of-entry-hint','');let attempt,ackSaved=false;
   try {
-    if(ofPending()<=0&&ofRead().profile?.demo!==true){ofSetText('of-entry-hint','目前尚無待供養福慧幣，請繼續精進。');ofSetBusy(false);return;}
+    const demoProfile=ofRead().profile;
+    if(demoProfile?.demo===true&&ofPending()<=0){const data=await ofRequest({action:'offer',id:demoProfile.id,secret:demoProfile.secret,batches:[],offerSource:SPLIT_KIND});if(!data.success||!data.profile||!Array.isArray(data.accepted)){if(data.code==='auth')ofSetText('of-entry-hint','帳號需要重新確認，福慧幣仍保留');else ofSetText('of-entry-hint',data.code==='server'?'雲端供養測試未確認':'供養尚未確認');ofSetBusy(false);return;}ofShowResult('success',{creditedCoins:0,previouslyAccepted:false,personal:data.personal,ranking:data.ranking,demoView:true});ofSetBusy(false);return;}
+    if(ofPending()<=0&&demoProfile?.demo!==true){ofSetText('of-entry-hint','目前尚無待供養福慧幣，請繼續精進。');ofSetBusy(false);return;}
     await splitPrepare(ofRequest);
     attempt=await ofStateLock(()=>{
       let s=ofRead();if(!s.profile)return {kind:'profile'};
