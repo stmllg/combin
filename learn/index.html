@@ -1191,7 +1191,6 @@
 </style><style id="combin-classic-test-style">
 #btn-test-classic[hidden],#combin-test-exit[hidden],#combin-test-picker[hidden]{display:none!important}
 #companionActionsRow #btn-test-classic:not([hidden]){position:absolute;bottom:calc(100% + 4px);left:var(--test-btn-left,2px);width:var(--test-btn-width,25%);min-height:clamp(30px,10dvh,48px)!important;background:#DCEBD1!important;color:#244D34!important;border:1px solid #789667!important;font-size:clamp(11px,min(4.5dvh,3.1cqw),32px)!important;z-index:31}
-#companionActionsRow #btn-account-leaderboard:not([hidden]){position:absolute;bottom:calc(100% + 4px + clamp(34px,11dvh,52px));left:var(--test-btn-left,2px);width:var(--test-btn-width,25%);min-height:clamp(30px,10dvh,48px)!important;background:#E8DFB6!important;color:#5E4925!important;border:1px solid #A89059!important;font-size:clamp(11px,min(4.5dvh,3.1cqw),32px)!important;z-index:31}
 #combin-test-picker{position:fixed;inset:0;z-index:100001;background:rgba(4,7,15,.88);display:flex;align-items:center;justify-content:center;padding:8px}
 #combin-test-panel{width:min(94vw,760px);max-height:94dvh;display:flex;flex-direction:column;gap:8px;background:#F9F4E6;color:#354932;border:2px solid #BDA879;border-radius:14px;padding:12px;overflow:hidden}
 #combin-test-panel h2{font-size:clamp(18px,5dvh,30px);text-align:center}
@@ -1199,16 +1198,6 @@
 #combin-test-list{display:flex;flex-direction:column;gap:5px;overflow:auto;min-height:0;touch-action:pan-y}
 #combin-test-panel button{flex-shrink:0;background:#FDFBF3;color:#264D36;border:1px solid #BDA879;border-radius:8px;padding:8px;font-weight:700;font-size:clamp(15px,4.6dvh,24px);overflow-wrap:anywhere}
 #combin-test-panel button:disabled{opacity:.6}
-#combin-account-lookup{display:grid;gap:5px;border:1px solid #BDA879;border-radius:8px;padding:8px;background:#F7F1DE}
-#combin-account-lookup label{font-size:clamp(13px,3.5dvh,19px);font-weight:800}
-#combin-account-lookup-row{display:flex;gap:6px}
-#combin-account-lookup-input{flex:1;min-width:0;border:1px solid #9DAA98;border-radius:8px;padding:8px;font-size:clamp(15px,4dvh,22px);text-transform:uppercase}
-#combin-account-lookup-go{flex:none!important}
-#combin-account-lookup-status{min-height:1.3em;text-align:center;font-size:clamp(12px,3.2dvh,17px);overflow-wrap:anywhere}
-#combin-account-lookup-results{display:grid;gap:6px;max-height:24dvh;overflow:auto}
-.combin-account-scope{border:1px solid #D1C59F;border-radius:8px;background:#FEFCF5;padding:6px;font-size:clamp(12px,3.2dvh,17px)}
-.combin-account-scope strong,.combin-account-scope div{display:block}
-.combin-account-scope ol{margin:4px 0;padding-left:22px}
 #combin-test-exit{position:fixed;z-index:9999;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);background:#395E47;color:white;border:1px solid #C8DDB9;border-radius:0 0 8px 8px;font-size:clamp(11px,2.7dvh,16px);font-weight:700;padding:3px 10px;max-width:65vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style></head>
 <body>
@@ -1216,15 +1205,6 @@
     <div id="combin-test-panel">
       <h2 id="combin-test-heading">選擇測試經典</h2>
       <p id="combin-test-status" role="status">僅供推廣帳號測試，不記錄進度、不供養。</p>
-      <div id="combin-account-lookup">
-        <label for="combin-account-lookup-input">查看指定帳號的群組排行榜</label>
-        <div id="combin-account-lookup-row">
-          <input id="combin-account-lookup-input" maxlength="18" autocapitalize="characters" autocomplete="off" placeholder="帳號 ID，不需密碼">
-          <button id="combin-account-lookup-go" type="button">查看</button>
-        </div>
-        <div id="combin-account-lookup-status" role="status"></div>
-        <div id="combin-account-lookup-results"></div>
-      </div>
       <div id="combin-test-list"></div>
       <button type="button" onclick="combinCloseClassicPicker()">取消</button>
     </div>
@@ -1258,7 +1238,6 @@
 
       <div class="companion-actions-row" id="companionActionsRow">
         <button hidden style="display:none!important" id="combin-offline-download" class="btn-card-setting" type="button" onclick="combinDownloadAll()">離線下載</button>
-        <button id="btn-account-leaderboard" class="btn-card-setting" type="button" hidden onclick="combinOpenAccountLeaderboard()">指定帳號排行</button>
         <button id="btn-test-classic" class="btn-card-setting" type="button" hidden onclick="combinChooseClassicTest()">選擇測試經典</button>
         <button id="btn-card-setting-dynamic" class="btn-card-setting" onclick="openScheduleModalWithFullscreen()" style="display: inline-block;">⚙️ 排程設定</button>
         <button class="btn-card-orange" onclick="returnToCombinHome()">返回首頁</button>
@@ -5255,6 +5234,7 @@ async function splitPrepare291Original(send){
     // V3.0.1: a locally blocked positive balance may reflect an outdated demo role or count.
     const pending=ofPending(s);
     const needsRoleCheck=p.demo!==true&&pending>0&&pending<ofTarget(s)&&!s.frozen.some(splitBatchOwn);
+    if(p.demo===true&&!mixed.length&&ofValidCredentials(p.id,p.secret))return s;
     if(!needsRoleCheck&&typeof p.demo==='boolean'&&!mixed.length&&ofValidCredentials(p.id,p.secret)&&p.splitOffering===true&&p.offeringUIVersion===20&&p.sourceCounts&&counts&&['learn','check','green'].every(k=>Number.isSafeInteger(counts[k])&&counts[k]>=0))return s;
     const d=await send({action:'login',id:p.id,secret:p.secret,receiptIds:mixed.map(b=>b.id)});
     if(!d.success||!d.profile||d.profile.splitOffering!==true||d.profile.offeringUIVersion!==20||!d.profile.sourceCounts||!Array.isArray(d.accepted))throw Error('請先更新共用供養雲端程式，或重新確認帳號；福慧幣仍保留。');
@@ -6243,17 +6223,13 @@ async function combinDownloadAll(){
       const row=document.getElementById('companionActionsRow');
       const schedule=document.getElementById('btn-card-setting-dynamic');
       const button=document.getElementById('btn-test-classic');
-      const accountButton=document.getElementById('btn-account-leaderboard');
       if(!row||!schedule||!button||button.hidden||!schedule.getClientRects().length)return;
       row.style.setProperty('--test-btn-left',schedule.offsetLeft+'px');
       row.style.setProperty('--test-btn-width',schedule.offsetWidth+'px');
-      if(accountButton)accountButton.hidden=false;
     }
     function combinRefreshClassicTestButton(){
       const button=document.getElementById('btn-test-classic');
-      const accountButton=document.getElementById('btn-account-leaderboard');
       button.hidden=COMBIN_TEST_MODE||!combinTestRole();
-      if(accountButton)accountButton.hidden=button.hidden;
       combinAlignClassicTestButton();
       scheduleCompanionFit();
     }
@@ -6261,53 +6237,6 @@ async function combinDownloadAll(){
     function combinCloseClassicPicker(){
       combinPickerEpoch++;
       document.getElementById('combin-test-picker').hidden=true;
-    }
-    async function combinLookupAccountLeaderboard(){
-      const input=document.getElementById('combin-account-lookup-input');
-      const status=document.getElementById('combin-account-lookup-status');
-      const results=document.getElementById('combin-account-lookup-results');
-      const id=input.value.trim().toUpperCase();
-      results.replaceChildren();
-      if(!/^BS[0-9]{6}$/.test(id)&&!/^BS[0-9A-F]{12}$/.test(id)){
-        status.textContent='請輸入正確的帳號 ID；不需要密碼。';
-        return;
-      }
-      status.textContent='正在查詢公開群組排行…';
-      try{
-        const controller=new AbortController();
-        const timer=setTimeout(()=>controller.abort(),22000);
-        let data;
-        try{
-          const response=await fetch(APPS_SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'accountLookup',id}),credentials:'omit',cache:'no-store',signal:controller.signal});
-          if(!response.ok)throw new Error('network');
-          data=await response.json();
-        }finally{clearTimeout(timer);}
-        if(!data?.success){
-          status.textContent=data?.code==='notfound'?'找不到此帳號的公開群組紀錄。':'暫時無法查詢，請稍後再試。';
-          return;
-        }
-        const scopes=Array.isArray(data.scopes)?data.scopes:[];
-        if(!scopes.length){status.textContent='此帳號目前沒有可查看的群組。';return;}
-        status.textContent='唯讀結果：僅供查看，不會加入群組。';
-        for(const item of scopes){
-          const box=document.createElement('section');box.className='combin-account-scope';
-          const title=document.createElement('strong');title.textContent=item.teamName?item.teamName+' ／ '+item.groupName:item.groupName||item.classicName||item.classic;box.append(title);
-          const meta=document.createElement('div');meta.textContent=(item.classicName||item.classic)+(item.start?' ｜ '+item.start:'');box.append(meta);
-          const list=document.createElement('ol');
-          for(const row of (Array.isArray(item.todayTop3)?item.todayTop3:[])){
-            const li=document.createElement('li');li.textContent=(row.nickname||row.maskName||'同修')+'　'+row.coins+' 枚';list.append(li);
-          }
-          if(!list.children.length){const li=document.createElement('li');li.textContent='今日尚無公開排行';list.append(li);}
-          box.append(list);results.append(box);
-        }
-      }catch(_){status.textContent='暫時無法連線，請稍後再試。';}
-    }
-    document.getElementById('combin-account-lookup-go')?.addEventListener('click',combinLookupAccountLeaderboard);
-    document.getElementById('combin-account-lookup-input')?.addEventListener('keydown',event=>{if(event.key==='Enter')combinLookupAccountLeaderboard();});
-    async function combinOpenAccountLeaderboard(){
-      if(COMBIN_TEST_MODE||!combinTestRole())return;
-      await combinChooseClassicTest();
-      requestAnimationFrame(()=>document.getElementById('combin-account-lookup-input')?.focus());
     }
     async function combinChooseClassicTest(){
       if(COMBIN_TEST_MODE||!combinTestRole())return;

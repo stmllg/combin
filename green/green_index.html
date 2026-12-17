@@ -5197,6 +5197,7 @@ async function splitPrepare291Original(send){
     // V3.0.1: a locally blocked positive balance may reflect an outdated demo role or count.
     const pending=ofPending(s);
     const needsRoleCheck=p.demo!==true&&pending>0&&pending<ofTarget(s)&&!s.frozen.some(splitBatchOwn);
+    if(p.demo===true&&!mixed.length&&ofValidCredentials(p.id,p.secret))return s;
     if(!needsRoleCheck&&typeof p.demo==='boolean'&&!mixed.length&&ofValidCredentials(p.id,p.secret)&&p.splitOffering===true&&p.offeringUIVersion===20&&p.sourceCounts&&counts&&['learn','check','green'].every(k=>Number.isSafeInteger(counts[k])&&counts[k]>=0))return s;
     const d=await send({action:'login',id:p.id,secret:p.secret,receiptIds:mixed.map(b=>b.id)});
     if(!d.success||!d.profile||d.profile.splitOffering!==true||d.profile.offeringUIVersion!==20||!d.profile.sourceCounts||!Array.isArray(d.accepted))throw Error('請先更新共用供養雲端程式，或重新確認帳號；福慧幣仍保留。');
