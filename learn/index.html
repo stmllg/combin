@@ -5506,7 +5506,9 @@ async function combinLookupAccountRanking(){
   try{
     const data=await ofRequest({action:'accountLookup',id});
     if(!data.success){
-      showToast(data.code==='notfound'?'找不到此帳號。':data.code==='busy'?'排行榜正在更新，請稍後再查。':'查詢失敗，請確認後端已部署查詢功能。',5000);
+      const code=typeof data.code==='string'&&/^[a-zA-Z0-9_-]{1,32}$/.test(data.code)?data.code:'unknown';
+      const message=code==='notfound'?'找不到此帳號。':code==='busy'?'排行榜正在更新，請稍後再查。':code==='request'?'後端回報 request：目前部署版本可能尚未支援帳號查詢。':code==='server'?'後端回報 server：查詢程式執行失敗，需檢查 GAS 執行記錄。':'後端回報錯誤碼「'+code+'」，尚未能取得排行榜。';
+      showToast(message,6000);
       return;
     }
     const scopes=Array.isArray(data.scopes)?data.scopes:[];
