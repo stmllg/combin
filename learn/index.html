@@ -44,7 +44,7 @@
 
   <script src="../shared-offline-client.js"></script>
   <script src="../classic-discovery.js" defer></script>
-  <script src="../shared-account.js?v=02084"></script><script src="../shared-account-card.js?v=031726" defer></script><script src="../shared-offering-ui.js?v=031727" defer></script>
+  <script src="../shared-account.js?v=02084"></script><script src="../shared-account-card.js?v=031726" defer></script><script src="../shared-offering-ui.js?v=031728" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@2.16.105/build/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
@@ -5425,23 +5425,23 @@ async function ofSaveProfileLocked() {
 }
 let of289ResultSerial=0;
 function ofShowResult(kind,...args){return ofDiag291.display(kind,()=>ofShowResult291Original(kind,...args));}
-function ofScopedHeader(profile,g){
+function ofScopedHeader(profile,g,readOnly=false){
   const team=typeof g?.teamName==='string'?g.teamName:'';
-  const label=[team,OFFERING_SCOPE.group].filter(Boolean).join('・');
+  const label=[team,readOnly?g?.groupName:OFFERING_SCOPE.group].filter(Boolean).join('・');
   ofSetText('of-team-group',label);ofEl('of-team-group').title=label;
   ofSetText('of-person-title',(profile?.nickname||'我的')+'善行紀錄');
 }
 function ofShowResult291Original(kind,opts={}) {
   ++of289ResultSerial;
   combinResetAccountRankingLabels();
-  const s=ofRead(), success=kind==='success';
+  const s=opts.readOnly?null:ofRead(), success=kind==='success';
   ofEl('of-success-header').hidden=!success;ofEl('of-result-simple').hidden=success;ofEl('of-result-grid').hidden=!success;
-  ofSetText('of-result-status','');ofEl('btn-rejoice-close').textContent=success?'返回首頁':'返回';CombinOfferingUI.result(success);
+  ofSetText('of-result-status','');ofEl('btn-rejoice-close').textContent=success?'返回首頁':'返回';CombinOfferingUI.result(success,opts.readOnly===true);
   if(success){const p=opts.personal||{},g=opts.ranking,scoped=g?.scope==='classic';
     ofSetText('of-classic-title',scoped?g.classicName:(scriptureData.find(x=>x.type==='title')?.text||CURRENT_CLASSIC_ID));
-    ofScopedHeader(s.profile,g);
+    ofScopedHeader(opts.profile||s?.profile,g,opts.readOnly===true);
     const amount=opts.creditedCoins;ofSetText('of-stat-session',Number.isSafeInteger(amount)?String(amount):'—');
-    ofSetText('of-result-status',opts.demoView?'推廣示範・查看':opts.previouslyAccepted?'已確認先前批次；上方為本次新增入帳':!scoped||!Array.isArray(g?.globalTotalTop3)?'全體排行榜暫時無法取得':g?.snapshotReused?'共用排行榜（30秒內更新）':'');
+    ofSetText('of-result-status',opts.readOnly?'學員帳號・唯讀查看（沒有變更供養資料）':opts.demoView?'推廣示範・查看':opts.previouslyAccepted?'已確認先前批次；上方為本次新增入帳':!scoped||!Array.isArray(g?.globalTotalTop3)?'全體排行榜暫時無法取得':g?.snapshotReused?'共用排行榜（30秒內更新）':'');
     ofEl('of-result-status').title=g?.updated?'排行榜更新：'+new Date(g.updated).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'';
     ofSetText('of-global-today',Number.isSafeInteger(p.globalToday)?String(p.globalToday):'—');ofSetText('of-stat-today',p.scope==='classic'&&Number.isSafeInteger(p.groupToday)?String(p.groupToday):'—');ofSetText('of-stat-life',Number.isSafeInteger(p.total)?ofFmt(p.total):'—');
     ofRenderRanks(scoped?g.todayTop3:[],'today-rank-list');ofRenderRanks(g?.globalTotalTop3||(g?.scope==='global'?g.totalTop3:[]),'total-rank-list');
@@ -5467,30 +5467,16 @@ function combinResetAccountRankingLabels(){
   if(uploadLabel.lastChild&&uploadLabel.lastChild.nodeType===Node.TEXT_NODE)uploadLabel.lastChild.textContent=' 枚';
   ofEl('of-stat-session').hidden=false;
 }
-function combinShowAccountRanking(scope){
-  const classicName=String(scope.classicName||scope.classic||'');
-  const groupName=String(scope.groupName||scope.group||'');
-  const totalTop3=Array.isArray(scope.totalTop3)?scope.totalTop3:[];
-  ofShowResult('success',{creditedCoins:0,personal:{},demoView:true,ranking:{
-    scope:'classic',classicName,groupName,teamName:String(scope.teamName||''),
-    todayTop3:Array.isArray(scope.todayTop3)?scope.todayTop3:[],
-    totalTop3,globalTotalTop3:totalTop3
-  }});
-  const labels=ofEl('of-result-grid').querySelectorAll('.of-stat-panel:not(.of-scoped-rank) .of-stat-pair span');
-  if(labels[0])labels[0].textContent='經典';
-  if(labels[1])labels[1].textContent='群組';
-  ofSetText('of-person-title','學員所屬群組');
-  ofSetText('of-stat-today',classicName||'—');
-  ofSetText('of-stat-life',groupName||'—');
-  ofEl('of-hearts').replaceChildren();
+function combinShowAccountRanking(data,scope){
+  const ranking=scope.ranking;
+  if(!data.profile||!data.personal||!ranking)throw Error('唯讀排行榜資料不完整');
+  ofShowResult('success',{creditedCoins:0,profile:data.profile,personal:scope.personal||data.personal,ranking,readOnly:true});
   const heading=ofEl('of-success-header').querySelector('.of-id');
   if(heading)heading.textContent='學員供養排行榜';
-  ofSetText('of-team-group',[String(scope.teamName||''),groupName].filter(Boolean).join('・'));
   const uploadLabel=ofEl('of-upload-label');
   if(uploadLabel.firstChild)uploadLabel.firstChild.textContent='唯讀排行榜';
   if(uploadLabel.lastChild&&uploadLabel.lastChild.nodeType===Node.TEXT_NODE)uploadLabel.lastChild.textContent='';
   ofEl('of-stat-session').hidden=true;
-  ofSetText('of-result-status','推廣示範・唯讀查看（沒有變更供養資料）');
 }
 async function combinLookupAccountRanking(){
   if(COMBIN_TEST_MODE||!combinTestRole())return;
@@ -5511,6 +5497,7 @@ async function combinLookupAccountRanking(){
       showToast(message,6000);
       return;
     }
+    if(!data.profile||!data.personal)throw Error('帳號資料回應不完整');
     const scopes=Array.isArray(data.scopes)?data.scopes:[];
     if(!scopes.length){showToast('此帳號目前沒有可顯示的群組排行榜。',5000);return;}
     let selected=scopes[0];
@@ -5522,7 +5509,7 @@ async function combinLookupAccountRanking(){
       if(!Number.isInteger(index)||index<0||index>=scopes.length){showToast('群組編號不正確，請重新查詢。',4000);return;}
       selected=scopes[index];
     }
-    combinShowAccountRanking(selected);
+    combinShowAccountRanking(data,selected);
   }catch(error){
     console.warn('[學員排行榜查詢]',error);
     showToast('無法查詢排行榜，請確認網路及正式後端部署。',5000);
@@ -5588,7 +5575,7 @@ async function ofConfirmLocked() {
 }
 btnCancelOffering.addEventListener('click',()=>{if(offeringBusy)return;offeringOverlay.style.display='none';});
 btnConfirmOffering.addEventListener('click',ofConfirm);
-btnRejoiceClose.addEventListener('click',()=>{const success=!ofEl('of-success-header').hidden;leaderboardOverlay.style.display='none';if(success){handleReturnToCompanionCard();window.CombinOfferingBackup?.home?.();}});
+btnRejoiceClose.addEventListener('click',()=>{const success=!ofEl('of-success-header').hidden;leaderboardOverlay.style.display='none';if(CombinOfferingUI.isReadOnlyResult()){CombinOfferingUI.result(false);returnToCombinHome();return;}if(success){handleReturnToCompanionCard();window.CombinOfferingBackup?.home?.();}});
 ofEl('of-entry-name').addEventListener('click',()=>{if(ofRead().profile)ofShowProfile('edit');});
 ofEl('of-profile-open').addEventListener('click',()=>ofShowProfile(ofRead().profile?'edit':'register'));
 ofEl('of-mode-register').addEventListener('click',()=>ofShowProfile('register'));

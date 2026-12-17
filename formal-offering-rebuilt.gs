@@ -663,19 +663,21 @@ function formal42ReadMeta(...args){return diag292Time("讀取快照版本",()=>f
 function formal42ReadMeta292Original(sh){try{const a=sh.getRange(2,6,1,2).getValues()[0],m=JSON.parse(String(a[1]||''));return a[0]==='__meta__'&&Number.isInteger(m.count)&&m.count>=1?m:null;}catch(e){return null;}}
 function formal42ReadRank(...args){return diag292Time("讀取排行榜快照",()=>formal42ReadRank292Original(...args));}
 function formal42ReadRank292Original(sh,key,meta){const n=meta.count,range=sh.getRange(3,6,n,1),r=range.createTextFinder(key).matchEntireCell(true).matchCase(true).useRegularExpression(false).findNext();if(!r)return null;return JSON.parse(String(sh.getRange(r.getRow(),7).getValue()));}
-function formal42LiveClassicRanking(sheets,scope){
-  const day=formalDay(),updated=new Date().toISOString(),people=formal42People(sheets),names=formal42Names(sheets.ss),sum=m=>[...m.values()].reduce((a,b)=>formal42SafeAdd(a,b),0);
+function formal42LiveClassicRanking(sheets,scope,day=formalDay()){
+  const updated=new Date().toISOString(),people=formal42People(sheets),names=formal42Names(sheets.ss),sum=m=>[...m.values()].reduce((a,b)=>formal42SafeAdd(a,b),0);
   const x=formal42ComputeStats(formal42Rows(sheets.personal,5),formal42Rows(sheets.classic,7),formal42Rows(sheets.ledger,10),day);
-  const groupKey=formalScopedGroupKey(scope),group=x.byGroup.get(groupKey)||new Map(),classic=x.byClassic.get(scope.classic)||new Map();
-  return {day,updated,scope:'classic',classicName:names.get(scope.classic)||scope.classic,groupName:scope.group||'未指定群組',teamName:formalScopeTeams(sheets.ss).get(groupKey)||'',todayTop3:formal42Rank(group,people),totalTop3:formal42Rank(classic,people),top3:formal42Rank(group,people),people:group.size,today:sum(group),total:sum(classic)};
+  const groupKey=formalScopedGroupKey(scope),group=x.byGroup.get(groupKey)||new Map(),globalTotalTop3=formal42Rank(x.all,people);
+  return {day,updated,scope:'classic',classicName:names.get(scope.classic)||scope.classic,groupName:scope.group||'未指定群組',teamName:formalScopeTeams(sheets.ss).get(groupKey)||'',todayTop3:formal42Rank(group,people),totalTop3:globalTotalTop3,globalTotalTop3,top3:formal42Rank(group,people),people:group.size,today:sum(group),total:sum(x.all)};
 }
 function formalAccountLookup(sheets,id){
   const account=formalAccount(sheets.profiles,id);
   if(!account)return{success:false,code:'notfound'};
+  const day=formalDay(),overallScope={source:'all',classic:'',group:''};
+  const overallP=formalPersonal(sheets,id,day,overallScope,false),profile=formalPublicProfile(account,overallP),personal=formal316Personal(overallP,overallScope);
   const names=formal42Names(sheets.ss),teams=formalScopeTeams(sheets.ss),scopes=new Map();
   for(const v of formal42Rows(sheets.classic,7)){
     if(String(v[1])!==id)continue;
-    const classic=String(v[2]||'').trim(),group=String(v[3]||'').trim(),start=String(v[4]||'').trim();
+    const classic=String(v[2]||'').trim(),group=String(v[3]||'').trim(),start=formalScopeStart(v[4]).trim();
     if(!classic||!group)continue;
     const scope={source:'full',classic,group,start};
     scopes.set(formalScopedGroupKey(scope),scope);
@@ -689,7 +691,7 @@ function formalAccountLookup(sheets,id){
   }
   const results=[];
   for(const scope of scopes.values()){
-    const ranking=formal42LiveClassicRanking(sheets,scope),key=formalScopedGroupKey(scope);
+    const ranking=formal42LiveClassicRanking(sheets,scope,day),scopePersonal=formal316Personal(formalPersonal(sheets,id,day,scope,false),scope),key=formalScopedGroupKey(scope);
     results.push({
       classic:scope.classic,
       classicName:ranking.classicName||names.get(scope.classic)||scope.classic,
@@ -697,12 +699,14 @@ function formalAccountLookup(sheets,id){
       groupName:scope.group,
       start:scope.start||'',
       teamName:ranking.teamName||teams.get(key)||'',
+      personal:scopePersonal,
+      ranking,
       todayTop3:ranking.todayTop3||[],
       totalTop3:ranking.totalTop3||[]
     });
   }
   results.sort((a,b)=>(b.start||'').localeCompare(a.start||'')||(a.classicName+a.groupName).localeCompare(b.classicName+a.groupName));
-  return{success:true,id,scopes:results};
+  return{success:true,id,profile,personal,scopes:results};
 }
 
 function formalRankSnapshot(...args){return diag292Time("排行榜完整處理",()=>formalRankSnapshot292Original(...args));}
@@ -764,7 +768,7 @@ function doPost(e){
 function formal316Personal(p,scope){return {today:p.today,assistantToday:p.assistantToday,globalToday:p.globalToday,groupToday:p.groupToday,total:p.total,scope:scope.source==='assistant'?'assistant':scope.source==='all'?'global':'classic'};}
 function doPost292Original(e){
   let req;try{const body=e&&e.postData&&e.postData.contents;if(!body||body.length>700000)return formalResponse({success:false,code:'request'});req=JSON.parse(body);}catch(err){return formalResponse({success:false,code:'request'});}
-  const action=String(req?.action||''),id=String(req?.id||''),secret=String(req?.secret||'');
+  const action=String(req?.action||''),rawId=String(req?.id||''),id=action==='accountLookup'?rawId.trim().toUpperCase():rawId,secret=String(req?.secret||'');
   if(action==='accountLookup'){
     if(!/^BS[0-9]{6}$/.test(id)&&!/^BS[0-9A-F]{12}$/.test(id))return formalResponse({success:false,code:'request'});
     const lookupLock=LockService.getScriptLock();let lookupAcquired=false;

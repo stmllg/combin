@@ -129,7 +129,7 @@ const style=document.createElement('style');style.textContent=`
 .v726-reminder p{font-size:1.05em!important;margin:0!important;line-height:1.3!important;white-space:normal!important;overflow-wrap:anywhere!important;}
 `;document.head.append(style);
 const add=(n,c)=>n?.classList.add(...c.split(' '));
-let entry,head,grid,foot,header,entryHost,threshold,home,dialog;
+let entry,head,grid,foot,header,entryHost,threshold,home,dialog,readOnlyResult=false;
 function init(){
  if(check){entry=$('co-entry');entryHost=$('co-dialog');header=$('co-header');head=entryHost.querySelector('.co-success-header');grid=entryHost.querySelector('.co-grid');foot=$('co-footer');home=$('co-home');add($('co-success'),'c84-success');add(entryHost,'c84-surface');
   const user=document.createElement('div');user.className='c84-user';user.append($('co-identity'),$('co-account-open'));entry.prepend(user);entry.prepend(header);add(header,'c84-entry-title');add($('co-identity'),'c84-identity');add($('co-account-open'),'c84-light');add(entry.querySelector('.co-counters'),'c84-count');add(entry.querySelector('.co-actions'),'c84-actions');add($('co-return-entry'),'c84-light');add($('co-confirm'),'c84-main');
@@ -223,7 +223,8 @@ function fitRanking(grid){
  }
 }
 
-function result(success){if(!head||!home)return; if(success){head.append(home);home.hidden=false;}else{foot.append(home);}requestAnimationFrame(fit);}
+function result(success,readOnly=false){readOnlyResult=success&&readOnly;if(!head||!home)return; if(success){head.append(home);home.hidden=false;}else{foot.append(home);}requestAnimationFrame(fit);}
+function isReadOnlyResult(){return readOnlyResult;}
 let gatePromise,resolveGate,launch,active=false;
 const paragraphs=[
  '本站為非營利、免費的學習服務，純粹為了協助大家歡喜背書、精進學習。',
@@ -239,7 +240,7 @@ async function begin(){await waitGuide();try{await CombinAccount.ready();if(Comb
 function gate(fn){if(gatePromise)return gatePromise;launch=fn;gatePromise=new Promise(resolve=>{resolveGate=resolve;});void begin();return gatePromise;}
 async function complete(){if(!active)return;try{await CombinAccount.flushBackup();if(!CombinAccount.profile()||CombinAccount.hasConflict())throw Error('帳號尚未確認');active=false;if(dialog?.open)dialog.close();resolveGate(true);}catch(e){welcome();dialog.querySelector('[role=status]').textContent=e.message;}}
 async function back(){try{if(CombinAccount.profile()&&!CombinAccount.hasConflict()){await complete();return;}}catch{}welcome();}
-window.CombinOfferingUI={gate,complete,back,pending:()=>active,result,rankRows,achievements};init();
+window.CombinOfferingUI={gate,complete,back,pending:()=>active,result,isReadOnlyResult,rankRows,achievements};init();
 })();
 
 /* V02.8.6: shared semantic button palette. No layout or account changes. */
