@@ -1148,6 +1148,7 @@
 #leaderboard-modal-overlay .leaderboard-card{overflow:auto}.of-result-header{display:flex;justify-content:space-between;align-items:center;gap:6px;background:transparent;white-space:nowrap;flex-shrink:0}.of-result-header .of-id{color:#805d28;font-size:clamp(12px,2.55vw,25px);overflow:visible;flex-shrink:0}.of-result-header .of-title{color:#8c3346;font-size:clamp(15px,3vw,32px);min-width:0;overflow:hidden;text-overflow:ellipsis}.of-result-header .of-unit{color:#244b39;font-size:clamp(11px,2.35vw,22px);flex-shrink:0}.of-result-header .of-unit b{color:#805d28;font-size:1.25em}
 .of-result-grid{grid-template-columns:repeat(3,minmax(0,1fr));min-height:210px}.of-stat-panel,.of-stat-panel.ranks{background:#fffdf6;border-color:#cdbd98;color:#244b39}.of-stat-panel:not(.of-scoped-rank){grid-template-rows:auto auto auto minmax(0,1fr)}.of-panel-title,.of-scoped-rank .of-panel-title,.of-person-title{color:#244b39;font-size:clamp(12px,2.6vw,4.6dvh);white-space:normal;margin:0;border-color:#d3c5a3}.of-stat-pair{gap:1px}.of-stat-pair span{font-size:clamp(12px,3.4dvh,21px)}.of-stat-pair b{font-size:clamp(19px,6dvh,36px);color:#805d28;white-space:normal;overflow-wrap:anywhere;line-height:1.05}
 #today-rank-list,#total-rank-list{display:grid!important;grid-template-rows:repeat(5,minmax(0,1fr))!important;min-height:0;gap:0}.of-rank-item{display:flex;flex-direction:row;justify-content:space-between;gap:3px;border-color:#e1d8c3;padding:2px 0}.of-scoped-rank .of-rank-name,.of-scoped-rank.of-group-ranks .of-rank-name{font-size:clamp(12px,3.8dvh,24px);color:#244b39;flex:1;min-width:0;text-align:left;width:auto}.of-scoped-rank .of-rank-count,.of-scoped-rank.of-group-ranks .of-rank-count{font-size:clamp(12px,3.8dvh,24px);color:#805d28;letter-spacing:0;flex-shrink:0}.of-result-footer{display:flex;justify-content:center;flex-wrap:wrap;background:transparent;gap:3px;white-space:normal}.of-result-status{font-size:clamp(10px,2.6dvh,15px);white-space:normal;overflow:visible}.of-result-simple{min-height:180px}#of-simple-message{white-space:pre-line;color:#244b39}#of-simple-sub{color:#244b39}#of-simple-value{color:#805d28;font-size:clamp(24px,8dvh,50px)}
+#leaderboard-modal-overlay.account-lookup-result .of-result-header{--header-size:16px!important}#leaderboard-modal-overlay.account-lookup-result .of-result-footer{display:none!important}
 @media(orientation:portrait){.of-result-grid{grid-template-columns:1fr;min-height:auto;flex:none}.of-stat-panel{min-height:200px}.of-result-header{white-space:normal;flex-wrap:wrap}.of-result-header .of-id,.of-result-header .of-unit{white-space:normal}}
 </style>
 <style id="mobile-v21">
@@ -5477,6 +5478,7 @@ function ofShowResult291Original(kind,opts={}) {
   ++of289ResultSerial;
   combinResetAccountRankingLabels();
   const s=opts.readOnly?null:ofRead(), success=kind==='success';
+  leaderboardOverlay.classList.toggle('account-lookup-result',success&&opts.readOnly===true);
   ofEl('of-success-header').hidden=!success;ofEl('of-result-simple').hidden=success;ofEl('of-result-grid').hidden=!success;
   ofSetText('of-result-status','');ofEl('btn-rejoice-close').textContent=success?'返回首頁':'返回';CombinOfferingUI.result(success,opts.readOnly===true);
   if(success){const p=opts.personal||{},g=opts.ranking,scoped=g?.scope==='classic';
@@ -5627,7 +5629,7 @@ async function combinFinishAccountLookup(data,scope,fullscreenRequest,historyWar
     combinShowAccountRanking(data,scope);
     const retry=document.getElementById('btn-account-result-fullscreen');retry.hidden=fullscreen;
     const warnings=[];
-    if(!fullscreen)warnings.push('瀏覽器未允許全螢幕，可按「全螢幕顯示」重試');
+    if(!fullscreen)warnings.push('瀏覽器未允許全螢幕，排行榜仍以目前視窗顯示');
     if(historyWarning)warnings.push(historyWarning);
     if(warnings.length)showToast(warnings.join('；'),5000);
   }catch(error){
