@@ -5234,7 +5234,6 @@ async function splitPrepare291Original(send){
     // V3.0.1: a locally blocked positive balance may reflect an outdated demo role or count.
     const pending=ofPending(s);
     const needsRoleCheck=p.demo!==true&&pending>0&&pending<ofTarget(s)&&!s.frozen.some(splitBatchOwn);
-    if(p.demo===true&&!mixed.length&&ofValidCredentials(p.id,p.secret))return s;
     if(!needsRoleCheck&&typeof p.demo==='boolean'&&!mixed.length&&ofValidCredentials(p.id,p.secret)&&p.splitOffering===true&&p.offeringUIVersion===20&&p.sourceCounts&&counts&&['learn','check','green'].every(k=>Number.isSafeInteger(counts[k])&&counts[k]>=0))return s;
     const d=await send({action:'login',id:p.id,secret:p.secret,receiptIds:mixed.map(b=>b.id)});
     if(!d.success||!d.profile||d.profile.splitOffering!==true||d.profile.offeringUIVersion!==20||!d.profile.sourceCounts||!Array.isArray(d.accepted))throw Error('請先更新共用供養雲端程式，或重新確認帳號；福慧幣仍保留。');
@@ -5458,9 +5457,7 @@ async function ofConfirmLocked() {
   if(offeringBusy)return;
   ofSetBusy(true);ofSetText('of-entry-hint','');let attempt,ackSaved=false;
   try {
-    const demoProfile=ofRead().profile;
-    if(demoProfile?.demo===true&&ofPending()<=0){const data=await ofRequest({action:'offer',id:demoProfile.id,secret:demoProfile.secret,batches:[],offerSource:SPLIT_KIND});if(!data.success||!data.profile||!Array.isArray(data.accepted)){if(data.code==='auth')ofSetText('of-entry-hint','帳號需要重新確認，福慧幣仍保留');else ofSetText('of-entry-hint',data.code==='server'?'雲端供養測試未確認':'供養尚未確認');ofSetBusy(false);return;}ofShowResult('success',{creditedCoins:0,previouslyAccepted:false,personal:data.personal,ranking:data.ranking,demoView:true});ofSetBusy(false);return;}
-    if(ofPending()<=0&&demoProfile?.demo!==true){ofSetText('of-entry-hint','目前尚無待供養福慧幣，請繼續精進。');ofSetBusy(false);return;}
+    if(ofPending()<=0&&ofRead().profile?.demo!==true){ofSetText('of-entry-hint','目前尚無待供養福慧幣，請繼續精進。');ofSetBusy(false);return;}
     await splitPrepare(ofRequest);
     attempt=await ofStateLock(()=>{
       let s=ofRead();if(!s.profile)return {kind:'profile'};
