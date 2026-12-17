@@ -1189,8 +1189,9 @@
 #cardIdInline,#longCardFooter{line-height:1.25;}
 #longCardFooter{left:8px;right:8px;bottom:5px;width:auto;}
 </style><style id="combin-classic-test-style">
-#btn-test-classic[hidden],#combin-test-exit[hidden],#combin-test-picker[hidden]{display:none!important}
+#btn-test-classic[hidden],#btn-demo-account-rank[hidden],#combin-test-exit[hidden],#combin-test-picker[hidden]{display:none!important}
 #companionActionsRow #btn-test-classic:not([hidden]){position:absolute;bottom:calc(100% + 4px);left:var(--test-btn-left,2px);width:var(--test-btn-width,25%);min-height:clamp(30px,10dvh,48px)!important;background:#DCEBD1!important;color:#244D34!important;border:1px solid #789667!important;font-size:clamp(11px,min(4.5dvh,3.1cqw),32px)!important;z-index:31}
+#companionActionsRow #btn-demo-account-rank:not([hidden]){position:absolute;bottom:calc(100% + var(--test-btn-height,48px) + 8px);left:var(--test-btn-left,2px);width:var(--test-btn-width,25%);min-height:clamp(30px,10dvh,48px)!important;background:#F7E8C6!important;color:#5B4524!important;border:1px solid #A88A55!important;font-size:clamp(11px,min(4.5dvh,3.1cqw),32px)!important;z-index:31}
 #combin-test-picker{position:fixed;inset:0;z-index:100001;background:rgba(4,7,15,.88);display:flex;align-items:center;justify-content:center;padding:8px}
 #combin-test-panel{width:min(94vw,760px);max-height:94dvh;display:flex;flex-direction:column;gap:8px;background:#F9F4E6;color:#354932;border:2px solid #BDA879;border-radius:14px;padding:12px;overflow:hidden}
 #combin-test-panel h2{font-size:clamp(18px,5dvh,30px);text-align:center}
@@ -1238,6 +1239,7 @@
 
       <div class="companion-actions-row" id="companionActionsRow">
         <button hidden style="display:none!important" id="combin-offline-download" class="btn-card-setting" type="button" onclick="combinDownloadAll()">離線下載</button>
+        <button id="btn-demo-account-rank" class="btn-card-setting" type="button" hidden onclick="combinLookupAccountRanking()">查詢學員排行榜</button>
         <button id="btn-test-classic" class="btn-card-setting" type="button" hidden onclick="combinChooseClassicTest()">選擇測試經典</button>
         <button id="btn-card-setting-dynamic" class="btn-card-setting" onclick="openScheduleModalWithFullscreen()" style="display: inline-block;">⚙️ 排程設定</button>
         <button class="btn-card-orange" onclick="returnToCombinHome()">返回首頁</button>
@@ -3981,7 +3983,8 @@
       const share=stage.classList.contains('share-output');
       const actions=document.getElementById('companionActionsRow');
       const testButton=document.getElementById('btn-test-classic');
-      const testHeight=(!share&&testButton&&!testButton.hidden&&testButton.getClientRects().length)?testButton.offsetHeight+4:0;
+      const rankButton=document.getElementById('btn-demo-account-rank');
+      const testHeight=(!share&&testButton&&!testButton.hidden&&testButton.getClientRects().length)?testButton.offsetHeight+4+((rankButton&&!rankButton.hidden&&rankButton.getClientRects().length)?rankButton.offsetHeight+4:0):0;
       const actionH=(!share&&actions&&actions.getClientRects().length)?actions.offsetHeight+testHeight:0;
       for(const long of [true,false]){
         const box=document.getElementById(long?'textContainerLongCard':'textContainer');
@@ -5430,6 +5433,7 @@ function ofScopedHeader(profile,g){
 }
 function ofShowResult291Original(kind,opts={}) {
   ++of289ResultSerial;
+  combinResetAccountRankingLabels();
   const s=ofRead(), success=kind==='success';
   ofEl('of-success-header').hidden=!success;ofEl('of-result-simple').hidden=success;ofEl('of-result-grid').hidden=!success;
   ofSetText('of-result-status','');ofEl('btn-rejoice-close').textContent=success?'返回首頁':'返回';CombinOfferingUI.result(success);
@@ -5452,6 +5456,78 @@ function ofShowResult291Original(kind,opts={}) {
 }
 function renderOfferingAchievements(node,total){CombinOfferingUI.achievements(node,total);}
 function ofRenderRanks(list,container='today-rank-list'){CombinOfferingUI.rankRows(ofEl(container),list,'of-rank-item');}
+function combinResetAccountRankingLabels(){
+  const labels=ofEl('of-result-grid').querySelectorAll('.of-stat-panel:not(.of-scoped-rank) .of-stat-pair span');
+  if(labels[0])labels[0].textContent='今日供養';
+  if(labels[1])labels[1].textContent='累積福慧幣';
+  const heading=ofEl('of-success-header').querySelector('.of-id');
+  if(heading)heading.textContent='歡喜背書・供養圓滿';
+  const uploadLabel=ofEl('of-upload-label');
+  if(uploadLabel.firstChild)uploadLabel.firstChild.textContent='本次供養 ';
+  if(uploadLabel.lastChild&&uploadLabel.lastChild.nodeType===Node.TEXT_NODE)uploadLabel.lastChild.textContent=' 枚';
+  ofEl('of-stat-session').hidden=false;
+}
+function combinShowAccountRanking(scope){
+  const classicName=String(scope.classicName||scope.classic||'');
+  const groupName=String(scope.groupName||scope.group||'');
+  const totalTop3=Array.isArray(scope.totalTop3)?scope.totalTop3:[];
+  ofShowResult('success',{creditedCoins:0,personal:{},demoView:true,ranking:{
+    scope:'classic',classicName,groupName,teamName:String(scope.teamName||''),
+    todayTop3:Array.isArray(scope.todayTop3)?scope.todayTop3:[],
+    totalTop3,globalTotalTop3:totalTop3
+  }});
+  const labels=ofEl('of-result-grid').querySelectorAll('.of-stat-panel:not(.of-scoped-rank) .of-stat-pair span');
+  if(labels[0])labels[0].textContent='經典';
+  if(labels[1])labels[1].textContent='群組';
+  ofSetText('of-person-title','學員所屬群組');
+  ofSetText('of-stat-today',classicName||'—');
+  ofSetText('of-stat-life',groupName||'—');
+  ofEl('of-hearts').replaceChildren();
+  const heading=ofEl('of-success-header').querySelector('.of-id');
+  if(heading)heading.textContent='學員供養排行榜';
+  ofSetText('of-team-group',[String(scope.teamName||''),groupName].filter(Boolean).join('・'));
+  const uploadLabel=ofEl('of-upload-label');
+  if(uploadLabel.firstChild)uploadLabel.firstChild.textContent='唯讀排行榜';
+  if(uploadLabel.lastChild&&uploadLabel.lastChild.nodeType===Node.TEXT_NODE)uploadLabel.lastChild.textContent='';
+  ofEl('of-stat-session').hidden=true;
+  ofSetText('of-result-status','推廣示範・唯讀查看（沒有變更供養資料）');
+}
+async function combinLookupAccountRanking(){
+  if(COMBIN_TEST_MODE||!combinTestRole())return;
+  requestFullscreenMode();
+  const raw=window.prompt('請輸入學員帳號 ID（不需要密碼）');
+  if(raw===null)return;
+  const id=raw.trim().toUpperCase();
+  if(!/^BS[0-9]{6}$/.test(id)&&!/^BS[0-9A-F]{12}$/.test(id)){
+    showToast('帳號格式不正確，請確認後再輸入。',4000);return;
+  }
+  const button=document.getElementById('btn-demo-account-rank');
+  button.disabled=true;button.textContent='查詢中…';
+  try{
+    const data=await ofRequest({action:'accountLookup',id});
+    if(!data.success){
+      showToast(data.code==='notfound'?'找不到此帳號。':data.code==='busy'?'排行榜正在更新，請稍後再查。':'查詢失敗，請確認後端已部署查詢功能。',5000);
+      return;
+    }
+    const scopes=Array.isArray(data.scopes)?data.scopes:[];
+    if(!scopes.length){showToast('此帳號目前沒有可顯示的群組排行榜。',5000);return;}
+    let selected=scopes[0];
+    if(scopes.length>1){
+      const options=scopes.map((scope,index)=>(index+1)+'. '+String(scope.classicName||scope.classic||'經典')+'／'+String(scope.groupName||scope.group||'群組')+(scope.start?'（'+String(scope.start)+'）':'')).join('\n');
+      const answer=window.prompt('此帳號有多個群組，請輸入要查看的編號：\n'+options,'1');
+      if(answer===null)return;
+      const index=Number(answer)-1;
+      if(!Number.isInteger(index)||index<0||index>=scopes.length){showToast('群組編號不正確，請重新查詢。',4000);return;}
+      selected=scopes[index];
+    }
+    combinShowAccountRanking(selected);
+  }catch(error){
+    console.warn('[學員排行榜查詢]',error);
+    showToast('無法查詢排行榜，請確認網路及正式後端部署。',5000);
+  }finally{
+    button.disabled=false;button.textContent='查詢學員排行榜';
+  }
+}
 function ofConfirm(){if(COMBIN_TEST_MODE)return;if(offeringBusy)return;const diagRun=ofDiag291.begin();return ofDiag291.run("供養主流程（含操作鎖）",()=>CombinAccount.actionLock(()=>ofDiag291.run("取得操作鎖後",ofConfirmLocked))).finally(()=>ofDiag291.finish(diagRun)).catch(e=>ofSetText('of-entry-hint',e.message||'供養處理失敗'));}
 async function ofConfirmLocked() {
   if(offeringBusy)return;
@@ -6225,10 +6301,13 @@ async function combinDownloadAll(){
       if(!row||!schedule||!button||button.hidden||!schedule.getClientRects().length)return;
       row.style.setProperty('--test-btn-left',schedule.offsetLeft+'px');
       row.style.setProperty('--test-btn-width',schedule.offsetWidth+'px');
+      row.style.setProperty('--test-btn-height',button.offsetHeight+'px');
     }
     function combinRefreshClassicTestButton(){
       const button=document.getElementById('btn-test-classic');
+      const rankButton=document.getElementById('btn-demo-account-rank');
       button.hidden=COMBIN_TEST_MODE||!combinTestRole();
+      rankButton.hidden=COMBIN_TEST_MODE||!combinTestRole();
       combinAlignClassicTestButton();
       scheduleCompanionFit();
     }
