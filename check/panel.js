@@ -11,6 +11,31 @@ function restoreIndex(){if(restored&&verses.length){restored=false;sid=resume>=v
 function selectNew(){memorize=false;resume=0;sid=0;anchor=-1;revealed.clear();errSet.clear();prevObs=currentObs=null;failed=false;completed=false;continuing=false;sessionCarry=elapsed=0;mode='idle';observer=false;follow=true;lastIndex=-1;selectScope();close('scriptDialog');positionReader();save();}
 function imported(name,v){selected=name;library[name]=v;allVerses=v;selectNew();}
 function listLibrary(){const el=$('library');el.replaceChildren();const choices=[{id:CURRENT_CLASSIC_ID,name:builtinName(),rows:builtin},...siteClassics];pendingClassic=choices.find(e=>e.rows===allVerses)||choices[0];const buttons=[];function paint(){for(const [b,e] of buttons){const yes=e===pendingClassic;b.textContent=(yes?'✓　':'○　')+e.name;b.setAttribute('aria-pressed',String(yes));}}for(const e of choices){const b=document.createElement('button');b.type='button';b.className='classicChoice';b.onclick=()=>{pendingClassic=e;paint();};buttons.push([b,e]);el.append(b);}paint();$('confirmClassic').onclick=()=>{if(!pendingClassic)return;selected=pendingClassic.name;allVerses=pendingClassic.rows;$('scope').value='all';selectNew();if(sessionUnlocked)startAt(0);else controls();};}
+async function lookupAccountLeaderboard(){
+ const id=$('accountLookupId').value.trim().toUpperCase();
+ const status=$('accountLookupStatus'), results=$('accountLookupResults');
+ results.replaceChildren();
+ if(!/^BS[0-9]{6}$/.test(id)&&!/^BS[0-9A-F]{12}$/.test(id)){status.textContent='請輸入正確的帳號 ID；不需要密碼。';return;}
+ status.textContent='正在查詢公開群組排行…';
+ try{
+  const data=await window.CheckOffering.lookupAccount(id);
+  if(!data?.success){status.textContent=data?.code==='notfound'?'找不到此帳號的公開群組紀錄。':'暫時無法查詢，請稍後再試。';return;}
+  const scopes=Array.isArray(data.scopes)?data.scopes:[];
+  if(!scopes.length){status.textContent='此帳號目前沒有可查看的群組。';return;}
+  status.textContent='唯讀結果：僅供查看，不會加入群組。';
+  for(const item of scopes){
+   const box=document.createElement('section');box.className='accountLookupScope';
+   const title=document.createElement('strong');title.textContent=item.teamName?item.teamName+' ／ '+item.groupName:item.groupName||item.classicName||item.classic;box.append(title);
+   const meta=document.createElement('div');meta.textContent=(item.classicName||item.classic)+(item.start?' ｜ '+item.start:'');box.append(meta);
+   const list=document.createElement('ol');
+   for(const row of (Array.isArray(item.todayTop3)?item.todayTop3:[])){const li=document.createElement('li');li.textContent=(row.nickname||row.maskName||'同修')+'　'+row.coins+' 枚';list.append(li);}
+   if(!list.children.length){const li=document.createElement('li');li.textContent='今日尚無公開排行';list.append(li);}
+   box.append(list);results.append(box);
+  }
+ }catch(_){status.textContent='暫時無法連線，請稍後再試。';}
+}
+$('accountLookupGo').onclick=lookupAccountLeaderboard;
+$('accountLookupId').addEventListener('keydown',e=>{if(e.key==='Enter')lookupAccountLeaderboard();});
 function positionReader(){requestAnimationFrame(()=>{if(reader.hidden)return;fit();reader.scrollTop=memorize?0:Math.max(0,sid-1)*reader.clientHeight/5;lastIndex=sid;});}
 function makeText(el,text){el.replaceChildren();for(const c of text){if('，。；：！？、—（）「」《》'.includes(c)){const s=document.createElement('span');s.className='punct';s.textContent=c;el.append(s);}else el.append(document.createTextNode(c));}}
 function fit(){if(reader.hidden||!reader.clientWidth||!reader.clientHeight||!verses.length)return;const w=reader.clientWidth-16,h=reader.clientHeight/5-5,key=w+':'+h+':'+memorize;if(fitKey===key)return;fitKey=key;reader.style.setProperty('--row-height',(reader.clientHeight/5)+'px');const measure=document.createElement('canvas').getContext('2d');measure.font='bold 100px system-ui,sans-serif';const widths=verses.map(v=>measure.measureText(v.original).width).sort((a,b)=>a-b),typical=widths[Math.floor((widths.length-1)*.85)]||100;const size=Math.max(1,Math.min(w*100/typical,h*.86));fontWidths={measure,w,size};for(const el of memorize?[...memoryPages.values()].flat():rows)fitRow(el);}
