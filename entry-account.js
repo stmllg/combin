@@ -1,7 +1,7 @@
 /* COMBIN V3.1.7.7: account before installation guide; same cloud and private account store. */
 (()=>{'use strict';
 const $=id=>document.getElementById('ea-'+id), A=window.CombinAccount, key='combin_learn_formal_offering_v41_clean';
-const endpoint='https://script.google.com/macros/s/AKfycbzKop9lC3br5VKWaIkT27kfv_bCpKtpZCxTFAJNLl4yeegqFhVA-RwCwN2h0WrfJ6qo/exec';
+const endpoint='https://script.google.com/macros/s/AKfycbwo9KvroabmmwS1hT287aryccpJz8nNUSnrWSskQcyxZuPoa5j1ZHjCqUw37M8T6C1F/exec';
 let busy=false,mode='login',ready=false;
 const status=t=>{$('status').textContent=t;};
 function setBusy(b){busy=b;for(const e of document.querySelectorAll('#entry-account button,#entry-account input'))e.disabled=b;}

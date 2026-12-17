@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const APPS_SCRIPT_URL='https://script.google.com/macros/s/AKfycbzKop9lC3br5VKWaIkT27kfv_bCpKtpZCxTFAJNLl4yeegqFhVA-RwCwN2h0WrfJ6qo/exec';
+const APPS_SCRIPT_URL='https://script.google.com/macros/s/AKfycbwo9KvroabmmwS1hT287aryccpJz8nNUSnrWSskQcyxZuPoa5j1ZHjCqUw37M8T6C1F/exec';
 const OFFERING_STATE_KEY = 'combin_check_formal_offering_v41_clean';
 const OFFERING_JOURNAL_PREFIX = 'combin_check_formal_earned_v41_clean:';
 const OFFERING_SOURCE = 'assistant';
