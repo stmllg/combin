@@ -169,7 +169,22 @@ function fit(){
    return [...entry.querySelectorAll('button,strong,b,.c84-count,section,.c84-user,.c84-actions,.c84-threshold,.v726-top,.v726-reminder,.v726-reminder p,.v726-reminder h3')].filter(visible).every(e=>e.scrollWidth<=e.clientWidth+2&&e.scrollHeight<=e.clientHeight+5);
   });
  }
- if(visible(head))maxFit(head,'--header-size',5,Math.max(6,Math.min(innerHeight*.16,innerWidth)),()=>head.scrollWidth<=head.clientWidth+1&&[...head.children].filter(visible).every(e=>e.getBoundingClientRect().right<=head.getBoundingClientRect().right+1));
+ if(visible(head)){
+  const overlay=head.closest('#leaderboard-modal-overlay');
+  const readOnly=!!overlay?.classList.contains('account-lookup-result');
+  if(readOnly&&window.__combinSuccessHeaderSize){
+   head.style.setProperty('--header-size',window.__combinSuccessHeaderSize,'important');
+  }else if(readOnly){
+   overlay.classList.remove('account-lookup-result');
+   maxFit(head,'--header-size',5,Math.max(6,Math.min(innerHeight*.16,innerWidth)),()=>head.scrollWidth<=head.clientWidth+1&&[...head.children].filter(visible).every(e=>e.getBoundingClientRect().right<=head.getBoundingClientRect().right+1));
+   window.__combinSuccessHeaderSize=head.style.getPropertyValue('--header-size')||getComputedStyle(head).fontSize;
+   overlay.classList.add('account-lookup-result');
+   head.style.setProperty('--header-size',window.__combinSuccessHeaderSize,'important');
+  }else{
+   maxFit(head,'--header-size',5,Math.max(6,Math.min(innerHeight*.16,innerWidth)),()=>head.scrollWidth<=head.clientWidth+1&&[...head.children].filter(visible).every(e=>e.getBoundingClientRect().right<=head.getBoundingClientRect().right+1));
+   window.__combinSuccessHeaderSize=head.style.getPropertyValue('--header-size')||getComputedStyle(head).fontSize;
+  }
+ }
  if(visible(grid)&&grid.classList.contains('v316-grid'))fitRanking(grid); else if(visible(grid)){
   const measured=document.createElement('canvas').getContext('2d');
   maxFit(grid,'--grid-size',6,Math.max(7,Math.min(grid.clientHeight,grid.clientWidth)/3),()=>{
