@@ -172,14 +172,16 @@ function fit(){
  if(visible(head)){
   const overlay=head.closest('#leaderboard-modal-overlay');
   const readOnly=!!overlay?.classList.contains('account-lookup-result');
-  if(readOnly&&window.__combinSuccessHeaderSize){
-   head.style.setProperty('--header-size',window.__combinSuccessHeaderSize,'important');
+  if(readOnly&&window.__combinReadOnlyHeaderSize){
+   head.style.setProperty('--header-size',window.__combinReadOnlyHeaderSize,'important');
   }else if(readOnly){
    overlay.classList.remove('account-lookup-result');
    maxFit(head,'--header-size',5,Math.max(6,Math.min(innerHeight*.16,innerWidth)),()=>head.scrollWidth<=head.clientWidth+1&&[...head.children].filter(visible).every(e=>e.getBoundingClientRect().right<=head.getBoundingClientRect().right+1));
-   window.__combinSuccessHeaderSize=head.style.getPropertyValue('--header-size')||getComputedStyle(head).fontSize;
+   const fitted=parseFloat(head.style.getPropertyValue('--header-size'))||parseFloat(getComputedStyle(head).fontSize)||8;
+   const readOnlySize=Math.max(4,Math.floor(fitted*.5*10)/10);
+   window.__combinReadOnlyHeaderSize=readOnlySize+'px';
    overlay.classList.add('account-lookup-result');
-   head.style.setProperty('--header-size',window.__combinSuccessHeaderSize,'important');
+   head.style.setProperty('--header-size',window.__combinReadOnlyHeaderSize,'important');
   }else{
    maxFit(head,'--header-size',5,Math.max(6,Math.min(innerHeight*.16,innerWidth)),()=>head.scrollWidth<=head.clientWidth+1&&[...head.children].filter(visible).every(e=>e.getBoundingClientRect().right<=head.getBoundingClientRect().right+1));
    window.__combinSuccessHeaderSize=head.style.getPropertyValue('--header-size')||getComputedStyle(head).fontSize;
