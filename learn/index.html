@@ -5961,19 +5961,19 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     let z109DotPos=0,z109DotAnim=0,z109DotLastTs=0;
     let z112Period=240,z112Velocity=0,z115Onsets=0;
     const z115Hold=150;
-    // 手動點讀：自動為預設；手動時只由「下一句」鍵控制小紅點，收音判讀不換句。
+    // 手動點讀：自動為預設；按「下一句」啟動前進，到句尾自動定位下句。
     let z720Manual=false,z720Moving=false,z720AtEnd=false;
     function z720Step(ts){
       if(!isGuideActive||currentCoreMode!=='mode3'||of02AwaitingStageConfirmation||document.hidden||!z720Moving){z109StopAnim();return;}
       const dt=z109DotLastTs?Math.min(80,Math.max(1,ts-z109DotLastTs)):16;z109DotLastTs=ts;
       const cap=z109MaxProgress();z109DotPos=Math.min(cap,z109DotPos+dt/200);
-      if(z109DotPos>=cap-.0001){z109DotPos=cap;z720Moving=false;z720AtEnd=true;z109StopAnim();z107DrawLine();return;}
+      if(z109DotPos>=cap-.0001){z109DotPos=cap;z720Moving=false;z109StopAnim();if(currentLineIndex<z107Bounds()[1]){z107Move(1,true);return;}z720AtEnd=true;z107DrawLine();return;}
       z107DrawLine();z109StartAnim();
     }
     function z720Next(){
       if(!z720Manual||!isGuideActive||currentCoreMode!=='mode3'||of02AwaitingStageConfirmation||!parsedTextLines.length)return;
       if(z720AtEnd){z107Move(1);return;}
-      if(z720Moving){showToast('請等小紅點走到句尾，再按下一句',2000);return;}
+      if(z720Moving){showToast('小紅點正在前進，請稍候再按下一句',2000);return;}
       z720Moving=true;z109StartAnim();
     }
     function z720Toggle(){
@@ -5981,7 +5981,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       z720Manual=!z720Manual;
       if(isGuideActive)z107Reset();
       updateModeButtonsStyle();
-      showToast(z720Manual?'已切換手動點讀：按「下一句」，小紅點會前進到句尾；停住後再按「下一句」才換下一句':'已切換自動收音：念誦聲音會帶動小紅點',z720Manual?4000:2000);
+      showToast(z720Manual?'已切換手動點讀：按「下一句」讓小紅點前進；到句尾會自動定位下一句':'已切換自動收音：念誦聲音會帶動小紅點',z720Manual?4000:2000);
     }
     function z109MaxProgress(){return Math.max(1,z107Count(currentLineIndex));}
     function z109StopAnim(){if(z109DotAnim)cancelAnimationFrame(z109DotAnim);z109DotAnim=0;z109DotLastTs=0;z112Velocity=0;}
