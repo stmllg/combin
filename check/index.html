@@ -46,6 +46,8 @@ window.CombinCheckShortStatus=function(text,kind){
 body:has(#boot:not([hidden]) #bootText:not(:empty)) #combin-model-status:not([data-check-error="1"]),
 body:has(#boot:not([hidden]) #bootText[data-check-error="1"]) #combin-model-status{display:none!important;}
 body:has(#combin-model-status[data-check-error="1"]) #bootText:not([data-check-error="1"]){display:none!important;}
+body:has(#boot:not([hidden])) #combin-model-status:not([data-check-error="1"]){display:none!important;}
+#aspiration{background:#fde7ee!important;}
 </style></head><body>
 <div id="lineWarning" hidden style="display:none!important"></div>
 <div id="portrait" hidden style="display:none!important"></div>
