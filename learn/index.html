@@ -824,7 +824,9 @@
     #z117-observe{flex:0 1 auto;min-height:0;overflow:auto;max-width:100%;background:#eef5ff;color:#173d66;font-size:clamp(12px,2.25vh,18px);font-weight:700;line-height:1.3;padding:3px;border-radius:5px;white-space:pre-wrap;overflow-wrap:anywhere;}
     #z117-observe[hidden]{display:none;}
     #z107-status[hidden] {display:none;}
-    .circle-btn.z107-nav {background:#FFE5BF!important;border-color:#E5B77D!important;font-size:clamp(15px,4.8vh,22px)!important;letter-spacing:0!important;text-shadow:none!important;}
+    .square-btn.z107-nav {background:#FFE5BF!important;border-color:#E5B77D!important;font-size:clamp(15px,4.8vh,22px)!important;letter-spacing:0!important;text-shadow:none!important;}
+    .square-btn.z107-auto {background:linear-gradient(135deg,#0F766E 0%,#0D9488 100%)!important;border-color:#5EEAD4!important;color:#FFFFFF!important;}
+    .square-btn.z107-manual,.square-btn.z107-next {background:linear-gradient(135deg,#F59E0B 0%,#D97706 100%)!important;border-color:#FCD34D!important;color:#FFFFFF!important;}
     .circle-btn.z107-prev {color:#933C21!important;}
     .circle-btn.z107-next {color:#17643B!important;}
     .circle-btn.z717-guide-mode{background:#FAF5E9!important;border-color:#CDBB95!important;letter-spacing:0!important;text-shadow:none!important;white-space:nowrap!important;}
@@ -3731,9 +3733,14 @@
       const isRecordRunning = isMode4 && isUserRecording;
       for (const [id,mode,label,normal] of [['btn-speed-down','dot','小紅點','慢-'],['btn-speed-up','line','整句換','快+']]) {
         const b=document.getElementById(id); if(!b) continue;
-        b.classList.remove('v287-hide-nav','z107-nav','z107-prev','z107-next');
+        b.classList.remove('v287-hide-nav','z107-nav','z107-prev','z107-next','z107-auto','z107-manual');
         b.classList.toggle('z717-guide-mode',false);
         b.classList.toggle('z107-nav',isMode3);
+        b.classList.toggle('circle-btn',!isMode3);
+        b.classList.toggle('square-btn',isMode3);
+        b.classList.toggle('z107-auto',isMode3 && mode==='dot' && !z720Manual);
+        b.classList.toggle('z107-manual',isMode3 && mode==='dot' && z720Manual);
+        b.classList.toggle('z107-next',isMode3 && mode==='line');
         b.classList.toggle('v287-hide-nav',isMode3 && mode==='line' && !z720Manual);
         b.classList.toggle('z717-guide-selected',false);
         if(isMode3){
