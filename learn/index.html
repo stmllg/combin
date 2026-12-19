@@ -5533,7 +5533,24 @@ function combinShowAccountRanking(data,scope){
   if(uploadLabel.firstChild)uploadLabel.firstChild.textContent='唯讀排行榜';
   if(uploadLabel.lastChild&&uploadLabel.lastChild.nodeType===Node.TEXT_NODE)uploadLabel.lastChild.textContent='';
   ofEl('of-stat-session').hidden=true;
+  requestAnimationFrame(combinFitResultHeader);
 }
+function combinFitResultHeader(){
+  const h=ofEl('of-success-header');
+  if(!h||h.hidden||!CombinOfferingUI.isReadOnlyResult())return;
+  const kids=[...h.children].filter(e=>getComputedStyle(e).display!=='none');
+  kids.forEach(e=>e.style.fontSize='');
+  h.style.whiteSpace='';h.style.flexWrap='';
+  const limit=h.offsetHeight;
+  if(!limit)return;
+  const base=kids.map(e=>parseFloat(getComputedStyle(e).fontSize));
+  h.style.whiteSpace='nowrap';h.style.flexWrap='nowrap';
+  const fits=z=>{kids.forEach((e,i)=>{e.style.fontSize=base[i]*z+'px';});return h.offsetHeight<=limit+1&&h.scrollWidth<=h.clientWidth+1&&kids.every(e=>e.scrollWidth<=e.clientWidth+1);};
+  let lo=0.5,hi=2;
+  for(let i=0;i<8;i++){const m=(lo+hi)/2;if(fits(m))lo=m;else hi=m;}
+  fits(lo);
+}
+window.addEventListener('resize',()=>combinFitResultHeader());
 const COMBIN_ACCOUNT_LOOKUP_HISTORY_KEY='combin_account_lookup_history_v1';
 const COMBIN_ACCOUNT_LOOKUP_HISTORY_LIMIT=20;
 function combinReadAccountLookupHistory(){

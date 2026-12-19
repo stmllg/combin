@@ -547,7 +547,7 @@ function formalSheets292Original(){const id=formal42Props().getProperty(FORMAL_S
 // 讀取請求的顯示範圍。V4.1 舊請求（無 scope）維持全球統計回傳格式。
 function formal42Scope(req){const s=req.scope;if(!s)return{source:'all',classic:'',group:''};const source=String(s.source||''),classic=String(s.classic||''),group=String(s.group||'');if(source==='assistant')return{source,classic:'',group:''};if(!['full','green'].includes(source)||!(/^[A-Za-z0-9_-]{1,100}$/).test(classic)||group.length>100||/[\u0000-\u001f\u007f]/.test(group))throw new Error('invalid_scope');const out={source,classic,group};if(Object.prototype.hasOwnProperty.call(s,'start')){const start=String(s.start||'');if(start&&!/^\d{4}-\d{2}-\d{2}$/.test(start))throw new Error('invalid_scope');out.start=start;}return out;}
 function formal316InGroup(v,scope){return ['full','green'].includes(String(v[5]))&&String(v[6])===scope.classic&&String(v[7]||'')===scope.group&&(scope.start===undefined||formalScopeStart(v[8])===scope.start);}
-function formalScopeStart(v){return v instanceof Date?formalDate(v):String(v||'');}
+function formalScopeStart(v){if(v instanceof Date)return formalDate(v);const s=String(v||'');return /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d{4} \d{2}:\d{2}:\d{2} GMT[+-]\d{4}/.test(s)&&!isNaN(new Date(s).getTime())?formalDate(new Date(s)):s;}
 function formalScopedGroupKey(scope){return scope.start===undefined?formal42Key('group',scope.classic,scope.group):formal42Key('group-period',scope.classic,scope.group,scope.start);}
 function formalScopeTeams(ss){const sh=ss.getSheetByName('各班起跑總表'),teams=new Map();if(!sh||sh.getLastRow()<2)return teams;for(const r of sh.getRange(2,1,sh.getLastRow()-1,4).getValues()){const team=String(r[0]||'').trim(),group=String(r[1]||'').trim(),classic=String(r[2]||'').trim(),start=formalScopeStart(r[3]);if(!team||!group||!classic||!start)continue;const key=formalScopedGroupKey({classic,group,start});if(!teams.has(key))teams.set(key,team);else if(teams.get(key)!==team)teams.set(key,'');}return teams;}
 function formal42InScope(v,scope){if(scope.source==='assistant')return String(v[5])==='assistant';if(scope.source==='all')return true;return String(v[5])!=='assistant'&&String(v[6])===scope.classic;}
@@ -621,7 +621,7 @@ function formal42SettleChunk(sheets,today=formalDay()){
     for(const v of values){const tx=String(v[0]||''),id=String(v[1]||''),coins=Number(v[4]),last=formal42Time(v[2]);if(!tx||!id||!Number.isSafeInteger(coins)||coins<=0)throw new Error('無效明細，未結算');
       if(!persons.has(id))persons.set(id,{coins:0,txs:new Set(),last:''});const p=persons.get(id);p.coins=formal42SafeAdd(p.coins,coins);p.txs.add(tx);if(last>p.last)p.last=last;
       if(!receipts.has(id))receipts.set(id,new Set());for(const b of formalParseArray(v[9]))receipts.get(id).add(b);if(aliases.has(tx))receipts.get(id).add(aliases.get(tx));
-      if(String(v[5])!=='assistant'&&v[6]){const classic=String(v[6]),group=String(v[7]||''),start=String(v[8]||''),key=formal42Key(id,classic,group,start);if(!classics.has(key))classics.set(key,{id,classic,group,start,coins:0});const d=classics.get(key);d.coins=formal42SafeAdd(d.coins,coins);}
+      if(String(v[5])!=='assistant'&&v[6]){const classic=String(v[6]),group=String(v[7]||''),start=formalScopeStart(v[8]),key=formal42Key(id,classic,group,start);if(!classics.has(key))classics.set(key,{id,classic,group,start,coins:0});const d=classics.get(key);d.coins=formal42SafeAdd(d.coins,coins);}
     }
     formal42ApplyTotals(sheets.personal,persons,m.id,'person');formal42ApplyTotals(sheets.classic,classics,m.id,'classic');formal42ApplyReceipts(sheets.snapshot,receipts);
     SpreadsheetApp.flush();m.phase='deleting';props.setProperty(FORMAL42_PENDING,JSON.stringify(m));
@@ -851,8 +851,8 @@ function doPost292Original(e){
 /** 正式資料結業：只建立經典／群組報表，不刪除正式帳本。 */
 function formal42ClassicTotals(s){
   const map=new Map();const add=(id,classic,group,start,n)=>{if(!classic)return;const key=formal42Key(id,classic,group,start);if(!map.has(key))map.set(key,{id,classic,group,start,coins:0});const d=map.get(key);d.coins=formal42SafeAdd(d.coins,n);};
-  for(const v of formal42Rows(s.classic,7))if(v[0])add(String(v[1]),String(v[2]),String(v[3]||''),String(v[4]||''),Number(v[5])||0);
-  for(const v of formal42Rows(s.ledger,10))if(v[0]&&String(v[5])!=='assistant')add(String(v[1]),String(v[6]||''),String(v[7]||''),String(v[8]||''),Number(v[4])||0);
+  for(const v of formal42Rows(s.classic,7))if(v[0])add(String(v[1]),String(v[2]),String(v[3]||''),formalScopeStart(v[4]),Number(v[5])||0);
+  for(const v of formal42Rows(s.ledger,10))if(v[0]&&String(v[5])!=='assistant')add(String(v[1]),String(v[6]||''),String(v[7]||''),formalScopeStart(v[8]),Number(v[4])||0);
   return [...map.values()];
 }
 function showFormalGraduationDialog(){
