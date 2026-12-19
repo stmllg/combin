@@ -6507,7 +6507,8 @@ async function combinDownloadAll(){
     }
     function combinExitClassicTest(){
       try{stopMp4RangePlayback();haltGuideRunnerImmediately();releaseMicrophoneResources();}catch(_){}
-      location.replace(combinOriginalLearnURL().href);
+      const u=combinOriginalLearnURL();u.searchParams.delete('full');
+      location.replace(u.href);
     }
     function combinAlignClassicTestButton(){
       const row=document.getElementById('companionActionsRow');
@@ -6547,7 +6548,7 @@ async function combinDownloadAll(){
           const b=document.createElement('button');b.type='button';b.textContent=id;
           b.onclick=()=>{
             if(!combinTestRole()||epoch!==combinPickerEpoch)return;
-            const u=combinOriginalLearnURL();u.searchParams.set('combinTestClassic',id);
+            const u=combinOriginalLearnURL();u.searchParams.set('combinTestClassic',id);u.searchParams.set('full','1');
             location.assign(u.href);
           };
           list.append(b);return b;
