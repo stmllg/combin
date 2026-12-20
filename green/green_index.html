@@ -5622,7 +5622,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       const threshold=Math.max(.0015,Math.min(z715Gate.floor,dynamicThreshold*2));
       if(rms>=threshold)z113QuietSince=null;
       else if(z113QuietSince===null)z113QuietSince=now;
-      else if(now-z113QuietSince>=300){z107Reset();return;}
+      else if(now-z113QuietSince>=200){z107Reset();return;}
       if(!z113WaitNotice&&now-z113WaitStart>=3000){z113WaitNotice=true;z107Status('請暫停出聲，等待紅點','warn');}
     }
     function z113ShowSetting(){const ob=document.getElementById('z117-observe');if(ob)ob.hidden=currentCoreMode!=='mode3'||!isGuideActive;}
@@ -5668,7 +5668,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     function z720Step(ts){
       if(!isGuideActive||currentCoreMode!=='mode3'||of02AwaitingStageConfirmation||document.hidden||!z720Moving){z109StopAnim();return;}
       const dt=z109DotLastTs?Math.min(80,Math.max(1,ts-z109DotLastTs)):16;z109DotLastTs=ts;
-      const cap=z109MaxProgress();z109DotPos=Math.min(cap,z109DotPos+dt/200);
+      const cap=z109MaxProgress();z109DotPos=Math.min(cap,z109DotPos+dt/230);
       if(z109DotPos>=cap-.0001){z109DotPos=cap;z720Moving=false;z109StopAnim();if(currentLineIndex<z107Bounds()[1]){z107Move(1,true);return;}z720AtEnd=true;z107DrawLine();if(z107Bounds()[0]===z107Bounds()[1])z107Move(1);return;}
       z107DrawLine();z109StartAnim();
     }

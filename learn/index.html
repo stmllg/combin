@@ -5910,7 +5910,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       const threshold=Math.max(.0015,Math.min(z715Gate.floor,dynamicThreshold*2));
       if(rms>=threshold)z113QuietSince=null;
       else if(z113QuietSince===null)z113QuietSince=now;
-      else if(now-z113QuietSince>=300){z107Reset();return;}
+      else if(now-z113QuietSince>=200){z107Reset();return;}
       if(!z113WaitNotice&&now-z113WaitStart>=3000){z113WaitNotice=true;z107Status('請暫停出聲，等待紅點','warn');}
     }
     function z113PauseSwitch(wait=false,message=''){
@@ -5985,12 +5985,13 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     function z720Step(ts){
       if(!isGuideActive||currentCoreMode!=='mode3'||of02AwaitingStageConfirmation||document.hidden||!z720Moving){z109StopAnim();return;}
       const dt=z109DotLastTs?Math.min(80,Math.max(1,ts-z109DotLastTs)):16;z109DotLastTs=ts;
-      const cap=z109MaxProgress();z109DotPos=Math.min(cap,z109DotPos+dt/200);
-      if(z109DotPos>=cap-.0001){z109DotPos=cap;z720Moving=false;z109StopAnim();if(currentLineIndex<z107Bounds()[1]){z107Move(1,true);return;}z720AtEnd=true;z107DrawLine();return;}
+      const cap=z109MaxProgress();z109DotPos=Math.min(cap,z109DotPos+dt/230);
+      if(z109DotPos>=cap-.0001){z109DotPos=cap;z720Moving=false;z109StopAnim();if(currentLineIndex<z107Bounds()[1]){z107Move(1,true);return;}z720AtEnd=true;z107DrawLine();if(z107Bounds()[0]===z107Bounds()[1])z107Move(1);return;}
       z107DrawLine();z109StartAnim();
     }
     function z720Next(){
       if(!z720Manual||!isGuideActive||currentCoreMode!=='mode3'||of02AwaitingStageConfirmation||!parsedTextLines.length)return;
+      if(z113Cooling){showToast('準備中，請稍候再按下一句',1500);return;}
       if(z720AtEnd){z107Move(1);return;}
       if(z720Moving){showToast('小紅點正在前進，請稍候再按下一句',2000);return;}
       z720Moving=true;z109StartAnim();
@@ -6139,13 +6140,13 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       if(cycleWaitTimer){clearTimeout(cycleWaitTimer);cycleWaitTimer=null;}
       guideLine.style.display='none';redDot.style.display='none';updateModeButtonsStyle();
     }
-    function startGuideRunner(){
+    function startGuideRunner(waitForQuiet=false){
       if(!parsedTextLines.length)return;
-      z107Reset();z107DrawLine();isUserManualScrolling=false;scrollToAlignTop(currentLineIndex);
+      z107Reset();if(waitForQuiet&&!z720Manual)z113BeginWait();z107DrawLine();isUserManualScrolling=false;scrollToAlignTop(currentLineIndex);
       z107StartTimer();
     }
     function z107StartTimer(){void joy109Connect();}
-    function z107RestartCycle(){isGuideActive=true;startGuideRunner();updateModeButtonsStyle();}
+    function z107RestartCycle(){isGuideActive=true;startGuideRunner(true);updateModeButtonsStyle();}
 
     function scrollToAlignTop(idx) {
       if(combinContinuousActive()){
