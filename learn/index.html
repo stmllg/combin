@@ -838,6 +838,7 @@
     #guide-line { position: absolute; z-index:49; display: none; }
     #red-dot, .z718-guide-dot { width: min(22px, 6vh); height: min(22px, 6vh); background: radial-gradient(circle, #FF5252 20%, #FF1744 100%); border: 2.5px solid #FFFFFF; border-radius: 50%; box-shadow: 0 0 12px rgba(255, 23, 68, 0.8); }
     #red-dot { position: absolute; transform: translate(-50%, -50%); display: none; }
+    #red-dot.z113-wait { transform: translate(-50%, -50%) scale(2); background: #1677FF; border-color: #FFD600; box-shadow: 0 0 12px rgba(22, 119, 255, 0.8); }
     #mark-a-line { position: absolute; height: 6px; background-color: #0284C7; border-radius: 3px; box-shadow: 0 0 12px #38BDF8; z-index: 48; display: none; }
     #mark-b-line { position: absolute; height: 6px; background-color: #EA580C; border-radius: 3px; box-shadow: 0 0 12px #FB923C; z-index: 48; display: none; }
 
@@ -5843,7 +5844,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     function z117Rows(){const [,b]=z107Bounds();return [currentLineIndex,currentLineIndex+1].filter(i=>i<=b&&scriptureData[i]).map(i=>({index:i,text:scriptureData[i].text||'',ref:scriptureData[i].pinyin_syllables||[]}));}
     function joy109Message({data:m}){if(m.type==='error'){joy109Failure(m.text);return;}if(m.epoch!==joy109Epoch||!isGuideActive||currentCoreMode!=='mode3'||document.hidden)return;if(m.type==='observe'||m.type==='observe-error'){z117Message(m);return;}if(z720Manual&&(m.type==='count'||m.type==='pass'||m.type==='retry'))return;if(m.type==='count'){joy109Count=m.count;if(m.count>0)z715Gate.hasText=true;z110ModelCount=Math.max(0,Number(m.count)||0);z110CatchUp(performance.now());z107DrawLine();z108Debug();if(m.count>0&&joy110RetryNotice)z107Status('');}else if(m.type==='pass'){z117LastPass=performance.now();z113FinishLine();}else if(m.type==='retry'){z107Reset(false,'請重念，再念一遍');}}
     function joy109Disconnect(){z715Gate.reset();joy109Epoch++;joy109Worker?.postMessage({type:'stop'});if(joy109Node){joy109Node.port.onmessage=null;try{joy109Node.disconnect();}catch(e){}}try{joy109Source?.disconnect();joy109Mute?.disconnect();}catch(e){}joy109Node=joy109Source=joy109Mute=null;}
-    async function joy109Connect(){if(joy109Node)return;if(joy109Connecting)return joy109Connecting;const ctx=audioContext,stream=micStream;joy109Connecting=(async()=>{try{if(!z108MicReady())return;if(!joy109Ready)z107Status('語音模型準備中…');if(!await joy109Prepare())return;if(!isGuideActive||currentCoreMode!=='mode3'||document.hidden||ctx!==audioContext||stream!==micStream||!z108MicReady())return;if(joy109WorkletContext!==ctx){const u=URL.createObjectURL(new Blob([joy109PCMSource],{type:'text/javascript'}));try{await ctx.audioWorklet.addModule(u);joy109WorkletContext=ctx;}finally{URL.revokeObjectURL(u);}}if(!isGuideActive||currentCoreMode!=='mode3'||document.hidden||stream!==micStream)return;joy109Source=ctx.createMediaStreamSource(stream);joy109Node=new AudioWorkletNode(ctx,'joy109-pcm');joy109Mute=ctx.createGain();joy109Mute.gain.value=0;joy109Source.connect(joy109Node).connect(joy109Mute).connect(ctx.destination);joy109Node.port.onmessage=({data:a})=>{if(isGuideActive&&currentCoreMode==='mode3'&&!document.hidden&&joy109Ready){z713PCM(a);joy109Worker.postMessage({type:'pcm',epoch:joy109Epoch,samples:a,threshold:Math.max(0.003,Math.min(0.025,Number(dynamicThreshold)||0.003)),retryThreshold:z715Gate.floor},[a.buffer]);}};z107Reset();}catch(e){console.warn('[COMBIN 音訊連線]',e);joy109Disconnect();z107Status('收音連線失敗，請檢查麥克風：'+e.message,'warn');}finally{joy109Connecting=null;}})();return joy109Connecting;}
+    async function joy109Connect(){if(joy109Node)return;if(joy109Connecting)return joy109Connecting;const ctx=audioContext,stream=micStream;joy109Connecting=(async()=>{try{if(!z108MicReady())return;if(!joy109Ready)z107Status('語音模型準備中…');if(!await joy109Prepare())return;if(!isGuideActive||currentCoreMode!=='mode3'||document.hidden||ctx!==audioContext||stream!==micStream||!z108MicReady())return;if(joy109WorkletContext!==ctx){const u=URL.createObjectURL(new Blob([joy109PCMSource],{type:'text/javascript'}));try{await ctx.audioWorklet.addModule(u);joy109WorkletContext=ctx;}finally{URL.revokeObjectURL(u);}}if(!isGuideActive||currentCoreMode!=='mode3'||document.hidden||stream!==micStream)return;joy109Source=ctx.createMediaStreamSource(stream);joy109Node=new AudioWorkletNode(ctx,'joy109-pcm');joy109Mute=ctx.createGain();joy109Mute.gain.value=0;joy109Source.connect(joy109Node).connect(joy109Mute).connect(ctx.destination);joy109Node.port.onmessage=({data:a})=>{if(isGuideActive&&currentCoreMode==='mode3'&&!z113Waiting&&!document.hidden&&joy109Ready){z713PCM(a);joy109Worker.postMessage({type:'pcm',epoch:joy109Epoch,samples:a,threshold:Math.max(0.003,Math.min(0.025,Number(dynamicThreshold)||0.003)),retryThreshold:z715Gate.floor},[a.buffer]);}};if(!z113Waiting)z107Reset();}catch(e){console.warn('[COMBIN 音訊連線]',e);joy109Disconnect();z107Status('收音連線失敗，請檢查麥克風：'+e.message,'warn');}finally{joy109Connecting=null;}})();return joy109Connecting;}
     function z108Debug(){const el=document.getElementById('z108-debug');if(el)el.textContent=`第 ${currentLineIndex+1} 句｜${joy109Count} / ${z107Count(currentLineIndex)} 字`;}
     function joy109CycleKey(){return [getNormalizedDateStr(),practicePhase,markA_Index,markB_Index,currentCycleCount].join('|');}
     let joy109ResumeOnVisible=false;
@@ -5895,7 +5896,25 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
 
     const z113TailMs=150; let z113DictOK=null,z113Pending=-1;
     let z113Cooling=false,z113CoolingTimer=null;
+    let z113Waiting=false,z113QuietSince=null,z113WaitFrame=0,z113WaitStart=0,z113WaitNotice=false;
+    function z113CancelWait(){z113Waiting=false;redDot.classList.remove('z113-wait');}
+    function z113BeginWait(){
+      z113Waiting=true;z113QuietSince=null;z113WaitFrame=0;z113WaitStart=performance.now();z113WaitNotice=false;
+      z110ResetDot();joy109Count=0;joy109Epoch++;joy109Worker?.postMessage({type:'stop'});
+      redDot.classList.add('z113-wait');
+    }
+    function z113CheckQuiet(rms,now){
+      if(!isGuideActive||currentCoreMode!=='mode3'||of02AwaitingStageConfirmation||document.hidden||!z108MicReady()||!joy109Node||!joy109Ready){z113QuietSince=null;return;}
+      if(!z113WaitFrame||now-z113WaitFrame>100)z113QuietSince=null;
+      z113WaitFrame=now;
+      const threshold=Math.max(.0015,Math.min(z715Gate.floor,dynamicThreshold*2));
+      if(rms>=threshold)z113QuietSince=null;
+      else if(z113QuietSince===null)z113QuietSince=now;
+      else if(now-z113QuietSince>=300){z107Reset();return;}
+      if(!z113WaitNotice&&now-z113WaitStart>=3000){z113WaitNotice=true;z107Status('請暫停出聲，等待紅點','warn');}
+    }
     function z113PauseSwitch(wait=false,message=''){
+      z113CancelWait();
       z113Cooling=true;
       z109StopAnim();
       z110ResetDot();
@@ -6025,9 +6044,9 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       z112Period=carryPeriod;z115Onsets=0;z720Moving=false;z720AtEnd=false;
       z109StopAnim();z109DotPos=0;
     }
-    function z110Active(){return isGuideActive&&currentCoreMode==='mode3'&&!z113Cooling&&!of02AwaitingStageConfirmation&&!document.hidden&&!!joy109Node&&z108MicReady();}
+    function z110Active(){return isGuideActive&&currentCoreMode==='mode3'&&!z113Cooling&&!z113Waiting&&!of02AwaitingStageConfirmation&&!document.hidden&&!!joy109Node&&z108MicReady();}
     function z110CatchUp(now){}
-    function z110AudioDot(rms,now){if(z720Manual)return;
+    function z110AudioDot(rms,now){if(z113Waiting){z113CheckQuiet(rms,now);return;}if(z720Manual)return;
       if(!z110Active()||z113Pending===joy109Epoch)return;
       const floor=z715Gate.floor,noise=z715Gate.noise*150/32768;
       const holdFloor=Math.min(floor,Math.max(floor*.55,noise*2.5,.0015));
@@ -6076,6 +6095,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       guideLine.style.width=((right-left)*sx)+'px';guideLine.style.display='block';z109DrawDot(line,sx,sy);joy110PlaceNotice();
     }
     function z107Reset(waitQuiet=false,message=''){
+      z113CancelWait();
       z107State={};joy109Count=0;z110ResetDot();joy109Epoch++;if(joy109Ready)joy109Worker.postMessage({type:'reset',epoch:joy109Epoch,target:z107Count(currentLineIndex),ref:scriptureData[currentLineIndex]?.pinyin_syllables||[],original:scriptureData[currentLineIndex]?.text||'',tailMs:z113TailMs,obIndex:currentLineIndex,obRows:z117Rows(),obContinue:z117Continuing});z117Continuing=false;z117LastObservation='等待連句辨識…';z117Display();z107Status(message,message.includes('再念')?'error':'normal');z108Debug();z107DrawLine();
     }
     function z107Move(dir,manual=false){
@@ -6091,7 +6111,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
       }else currentLineIndex=Math.max(a,Math.min(b,currentLineIndex+dir));
       currentCharIndexFloat=0;isUserManualScrolling=false;
       z117Continuing=!manual&&dir>0&&currentLineIndex>a;
-      z113PauseSwitch(wait);
+      if(!manual&&!z720Manual&&dir>0)z113BeginWait();else z113PauseSwitch(wait);
       if(!z108MicReady())z107Status((practicePhase==='completed'&&isIndependentModeUnlocked()?'收音未啟動，請檢查麥克風':'收音未啟動，請檢查麥克風'),'warn');
       if(manual)combinClearPdfBrowseHold();
       z107DrawLine();scrollToAlignTop(currentLineIndex);updateModeButtonsStyle();saveCurrentAppState();
@@ -6110,6 +6130,7 @@ ofEl('of-copy-recovery').addEventListener('click',async()=>{const p=ofRead().pro
     function haltGuideRunnerImmediately() {
       combinClearPdfBrowseHold();
       isGuideActive=false; z107Generation++;
+      z113CancelWait();
       z113Cooling=false;
       if(z113CoolingTimer){clearTimeout(z113CoolingTimer);z113CoolingTimer=null;}
       joy109Disconnect();z113Pending=-1;z109StopAnim();z113ShowSetting();
