@@ -48,10 +48,6 @@
 #library .classicChoice{box-sizing:border-box;margin:0 0 10px;width:100%;background:#fff;color:#164b36;border:2px solid #d4ded6;border-radius:10px;padding:14px;font-size:clamp(22px,3vw,34px);font-weight:700;text-align:left;white-space:normal}
 #library .classicChoice[aria-pressed="true"]{background:#d2e9d9;border-color:#327c59}
 .classicActions{display:flex;gap:12px;margin-top:12px}.classicActions button{flex:1;min-width:0;font-size:clamp(20px,2.7vw,30px);font-weight:700;padding:12px 5px;margin:0;border-radius:9px}.classicActions [data-close]{background:#e6ebe7;color:#174a2c}.classicActions #confirmClassic{background:#15803d;color:#fff}
-#autoGainKey{display:block;width:100%;margin:14px 0 0;padding:12px 8px;background:#64748b;color:#fff;font-size:clamp(19px,2.6vw,30px);white-space:normal}
-#autoGainKey[aria-pressed="true"]{background:#047857;box-shadow:0 0 0 3px #86efac inset}
-#autoGainState{margin:5px 3px 0;font-size:clamp(13px,1.8vw,18px);line-height:1.4;color:#3f5f50}
-#audioCalibrateDialog{text-align:center}#audioCalibrateDialog p{font-size:clamp(18px,2.5vw,28px);line-height:1.4}#audioCalibrateDetail{font-weight:700;color:#8b5a00}#audioCalibrateProgress{width:100%;height:20px;accent-color:#15803d}
 
 /* COMBIN V01.7: animate only the artwork's aspiration button, not the scene.
    Crop the original image at left=36%, top=32%, width=55%, height=24%.
